@@ -23,14 +23,7 @@ public sealed record GeoIpFiles(byte[] V4, byte[] V6, string From)
     public const string FromInstalled = "installed";
 
     /// <summary>The older of the two lists' dates; null when either header does not say.</summary>
-    public DateTime? Generated
-    {
-        get
-        {
-            DateTime? a = GeoIpLists.GeneratedOn(V4), b = GeoIpLists.GeneratedOn(V6);
-            return a is { } x && b is { } y ? (x < y ? x : y) : null;
-        }
-    }
+    public DateTime? Generated => GeoIpLists.GeneratedOn(V4, V6);
 }
 
 /// <summary>The SHA-256 of the only two lists a build may install from its own files.</summary>
@@ -129,10 +122,7 @@ public static class GeoIpLists
         ReadOnlySpan<byte> rest = bytes;
         while (rest.Length > 0)
         {
-            int end = rest.IndexOf((byte)'\n');
-            ReadOnlySpan<byte> line = end < 0 ? rest : rest[..end];
-            rest = end < 0 ? [] : rest[(end + 1)..];
-            if (line.Length > 0 && line[^1] == (byte)'\r') { line = line[..^1]; }
+            ReadOnlySpan<byte> line = NextLine(ref rest, out _);
             lineNumber++;
             if (line.Length == 0) { return $"has a blank line (line {lineNumber}), which Puddle Jumper cannot read"; }
             if (line[0] == (byte)'#')
@@ -156,12 +146,9 @@ public static class GeoIpLists
         ReadOnlySpan<byte> rest = head;
         while (rest.Length > 0)
         {
-            int end = rest.IndexOf((byte)'\n');
+            ReadOnlySpan<byte> line = NextLine(ref rest, out bool ended);
             // a first range cut off by the end of the head cannot be judged
-            if (end < 0) { return "does not start with a range and a country"; }
-            ReadOnlySpan<byte> line = rest[..end];
-            rest = rest[(end + 1)..];
-            if (line.Length > 0 && line[^1] == (byte)'\r') { line = line[..^1]; }
+            if (!ended) { return "does not start with a range and a country"; }
             if (line.Length == 0) { return "has a blank line before its first range"; }
             if (line[0] == (byte)'#') { continue; }
             return line.Length <= MaxLineBytes && TryParseRange(line, v6, out _, out _) ? null : "does not start with a range and a country";
@@ -175,10 +162,7 @@ public static class GeoIpLists
         ReadOnlySpan<byte> rest = bytes.Length > HeaderBytes ? bytes[..HeaderBytes] : bytes;
         while (rest.Length > 0 && rest[0] == (byte)'#')
         {
-            int end = rest.IndexOf((byte)'\n');
-            ReadOnlySpan<byte> line = end < 0 ? rest : rest[..end];
-            rest = end < 0 ? [] : rest[(end + 1)..];
-            if (line.Length > 0 && line[^1] == (byte)'\r') { line = line[..^1]; }
+            ReadOnlySpan<byte> line = NextLine(ref rest, out _);
             if (line.Length > MaxCommentBytes) { return null; }
             string text = System.Text.Encoding.ASCII.GetString(line);
             if (text.StartsWith(GeneratedPrefix, StringComparison.Ordinal))
@@ -189,6 +173,23 @@ public static class GeoIpLists
             }
         }
         return null;
+    }
+
+    /// <summary>The older of the two lists' dates; null when either header does not say.</summary>
+    public static DateTime? GeneratedOn(ReadOnlySpan<byte> v4, ReadOnlySpan<byte> v6)
+    {
+        DateTime? four = GeneratedOn(v4), six = GeneratedOn(v6);
+        return four is null || six is null ? null : four < six ? four : six;
+    }
+
+    /// <summary>Takes the first line off <paramref name="rest"/>, without its line end; <paramref name="ended"/> is false when it had none.</summary>
+    private static ReadOnlySpan<byte> NextLine(ref ReadOnlySpan<byte> rest, out bool ended)
+    {
+        int end = rest.IndexOf((byte)'\n');
+        ended = end >= 0;
+        ReadOnlySpan<byte> line = ended ? rest[..end] : rest;
+        rest = ended ? rest[(end + 1)..] : [];
+        return line.Length > 0 && line[^1] == (byte)'\r' ? line[..^1] : line;
     }
 
     private static bool TryParseRange(ReadOnlySpan<byte> line, bool v6, out UInt128 low, out UInt128 high)
@@ -299,8 +300,7 @@ public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fix
         bool canGet = available is not null;
         if (settings is not { GeoIP: true, GeoIPv6: true } || v4Head is null || v6Head is null) { return new GeoIpReport(GeoIpState.NotThere, null, canGet); }
         if (GeoIpLists.HeadProblem(v4Head, v6: false) is not null || GeoIpLists.HeadProblem(v6Head, v6: true) is not null) { return new GeoIpReport(GeoIpState.Unreadable, null, canGet); }
-        DateTime? a = GeoIpLists.GeneratedOn(v4Head), b = GeoIpLists.GeneratedOn(v6Head);
-        DateTime? made = a is { } x && b is { } y ? (x < y ? x : y) : null;
+        DateTime? made = GeoIpLists.GeneratedOn(v4Head, v6Head);
         if (available?.Generated is { } newer && (made is null || newer > made)) { return new GeoIpReport(GeoIpState.UpdateAvailable, made, Fixable: true); }
         if (made is { } when && nowUtc - when > GeoIpLists.OldAfter) { return new GeoIpReport(GeoIpState.Old, made, Fixable: false); }
         return new GeoIpReport(GeoIpState.Current, made, Fixable: false);

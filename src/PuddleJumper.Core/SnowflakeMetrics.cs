@@ -191,105 +191,118 @@ public static partial class SnowflakeMetrics
     {
         reading = null;
         if (string.IsNullOrEmpty(text)) { return false; }
-        ProxyState? state = null;
-        Dictionary<string, double> plain = new(StringComparer.Ordinal);
-        Dictionary<string, long> countries = new(StringComparer.Ordinal);
-        Dictionary<(DateOnly From, DateOnly To), (double In, double Out, double Connections)> past = [];
-        Dictionary<DateOnly, (double KB, double Connections)> pastDays = [];
-        double dayIn = 0, dayOut = 0, periodIn = 0, periodOut = 0;
-        string nat = "unknown", version = string.Empty, settingsSha = string.Empty;
-        ConnectionCost cost = ConnectionCost.NotReported;
+        Page page = new();
         foreach (string line in text.Split('\n').Select(raw => raw.Trim()))
         {
             if (line.Length == 0 || line[0] == '#') { continue; }
             bool country = line.StartsWith(CountryCounter, StringComparison.Ordinal);
             if (!country && !line.StartsWith("sgc_snowflake_", StringComparison.Ordinal)) { continue; }
             if (!TrySplit(line, out string name, out Dictionary<string, string> labels, out double value)) { continue; }
-            if (country)
-            {
-                // one line for each country; a label that is no two-character code is skipped
-                if (name == CountryCounter && value >= 1 && labels.TryGetValue("country", out string? code) && CountryCode().IsMatch(code) && (countries.Count < MaxCountries || countries.ContainsKey(code.ToUpperInvariant())))
-                {
-                    string key = code.ToUpperInvariant();
-                    countries[key] = countries.GetValueOrDefault(key) + Whole(value);
-                }
-                continue;
-            }
+            if (!country) { page.Take(name, labels, value); }
+            else if (name == CountryCounter) { page.TakeCountry(labels, value); }
+        }
+        reading = page.Reading();
+        return reading is not null;
+    }
+
+    /// <summary>The page's lines as they are read, one by one.</summary>
+    private sealed class Page
+    {
+        private readonly Dictionary<string, double> _plain = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, long> _countries = new(StringComparer.Ordinal);
+        private readonly Dictionary<(DateOnly From, DateOnly To), (double In, double Out, double Connections)> _months = [];
+        private readonly Dictionary<DateOnly, (double KB, double Connections)> _days = [];
+        private ProxyState? _state;
+        private double _dayIn, _dayOut, _periodIn, _periodOut;
+        private string _nat = "unknown", _version = string.Empty, _settingsSha = string.Empty;
+        private ConnectionCost _cost = ConnectionCost.NotReported;
+
+        /// <summary>One line for each country; a label that is no two-character code is skipped.</summary>
+        public void TakeCountry(Dictionary<string, string> labels, double value)
+        {
+            if (value < 1 || !labels.TryGetValue("country", out string? code) || !CountryCode().IsMatch(code)) { return; }
+            string key = code.ToUpperInvariant();
+            if (_countries.Count >= MaxCountries && !_countries.ContainsKey(key)) { return; }
+            _countries[key] = _countries.GetValueOrDefault(key) + Whole(value);
+        }
+
+        public void Take(string name, Dictionary<string, string> labels, double value)
+        {
             switch (name)
             {
                 case "sgc_snowflake_state":
-                    if (value >= 1 && labels.TryGetValue("state", out string? s)) { state = StateOf(s); }
+                    if (value >= 1 && labels.TryGetValue("state", out string? s)) { _state = StateOf(s); }
                     break;
                 case "sgc_snowflake_nat_type":
-                    if (value >= 1 && labels.TryGetValue("type", out string? t)) { nat = t; }
+                    if (value >= 1 && labels.TryGetValue("type", out string? t)) { _nat = t; }
                     break;
                 case "sgc_snowflake_connection_cost":
-                    if (value >= 1 && labels.TryGetValue("cost", out string? c)) { cost = CostOf(c); }
+                    if (value >= 1 && labels.TryGetValue("cost", out string? c)) { _cost = CostOf(c); }
                     break;
                 case "sgc_snowflake_settings":
-                    if (value >= 1 && labels.TryGetValue("sha256", out string? sha) && Sha256Text().IsMatch(sha)) { settingsSha = sha; }
+                    if (value >= 1 && labels.TryGetValue("sha256", out string? sha) && Sha256Text().IsMatch(sha)) { _settingsSha = sha; }
                     break;
                 case "sgc_snowflake_info":
-                    if (labels.TryGetValue("version", out string? v)) { version = v; }
+                    if (labels.TryGetValue("version", out string? v)) { _version = v; }
                     break;
                 case "sgc_snowflake_day_kb":
-                    Add(labels, value, ref dayIn, ref dayOut);
+                    Add(labels, value, ref _dayIn, ref _dayOut);
                     break;
                 case "sgc_snowflake_month_kb":
-                    Add(labels, value, ref periodIn, ref periodOut);
+                    Add(labels, value, ref _periodIn, ref _periodOut);
                     break;
                 case "sgc_snowflake_past_month_kb":
                     if (Days(labels) is { } kbDays)
                     {
-                        (double pastIn, double pastOut, double ended) = past.GetValueOrDefault(kbDays);
+                        (double pastIn, double pastOut, double ended) = _months.GetValueOrDefault(kbDays);
                         Add(labels, value, ref pastIn, ref pastOut);
-                        past[kbDays] = (pastIn, pastOut, ended);
+                        _months[kbDays] = (pastIn, pastOut, ended);
                     }
                     break;
                 case "sgc_snowflake_past_month_connections":
-                    if (Days(labels) is { } days) { past[days] = past.GetValueOrDefault(days) with { Connections = value }; }
+                    if (Days(labels) is { } days) { _months[days] = _months.GetValueOrDefault(days) with { Connections = value }; }
                     break;
                 case "sgc_snowflake_past_day_kb":
-                    if (Date(labels, "day") is { } kbDay) { pastDays[kbDay] = pastDays.GetValueOrDefault(kbDay) with { KB = value }; }
+                    if (Date(labels, "day") is { } kbDay) { _days[kbDay] = _days.GetValueOrDefault(kbDay) with { KB = value }; }
                     break;
                 case "sgc_snowflake_past_day_connections":
-                    if (Date(labels, "day") is { } day) { pastDays[day] = pastDays.GetValueOrDefault(day) with { Connections = value }; }
+                    if (Date(labels, "day") is { } day) { _days[day] = _days.GetValueOrDefault(day) with { Connections = value }; }
                     break;
                 default:
-                    plain[name] = value;
+                    _plain[name] = value;
                     break;
             }
         }
-        if (state is null) { return false; }
-        reading = new SnowflakeReading
+
+        /// <summary>Null when no line gave the state: the page is not the host's.</summary>
+        public SnowflakeReading? Reading() => _state is not { } state ? null : new SnowflakeReading
         {
-            State = state.Value,
-            ClientsNow = Whole(plain, "sgc_snowflake_clients"),
-            UnopenedInARow = Whole(plain, "sgc_snowflake_unopened_in_a_row"),
-            NatType = nat,
-            BrokerOk = Flag(plain, "sgc_snowflake_broker_ok"),
-            BrokerLastOk = Time(plain, "sgc_snowflake_broker_last_ok_seconds"),
-            BrokerNameBlocked = Flag(plain, "sgc_snowflake_broker_name_blocked") == true,
-            BridgeOk = Flag(plain, "sgc_snowflake_bridge_ok"),
-            BridgeRetryAt = Time(plain, "sgc_snowflake_bridge_retry_at_seconds"),
-            DayKB = Whole(dayIn + dayOut),
-            PeriodKB = Whole(periodIn + periodOut),
-            DayConnections = Whole(plain, "sgc_snowflake_day_connections"),
-            PeriodConnections = Whole(plain, "sgc_snowflake_month_connections"),
-            PeriodStart = Time(plain, "sgc_snowflake_period_start_seconds"),
-            TotalsSince = Time(plain, "sgc_snowflake_totals_since_seconds"),
-            CapKB = Whole(plain, "sgc_snowflake_cap_kb"),
-            RateMbit = plain.TryGetValue("sgc_snowflake_rate_limit_mbit", out double rate) && rate >= 0 && rate <= SnowflakeProxy.MaxMbit && rate == Math.Floor(rate) ? (int)rate : null,
-            Starts = Whole(plain, "sgc_snowflake_proxy_starts"),
-            Countries = [.. countries.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => new CountryCount(c.Key, c.Value))],
-            Version = version,
-            SettingsSha256 = settingsSha,
-            ConnectionCost = cost,
-            PastMonths = [.. past.OrderByDescending(m => m.Key.To).ThenByDescending(m => m.Key.From).Take(Core.PastMonths.Most)
+            State = state,
+            ClientsNow = Whole(_plain, "sgc_snowflake_clients"),
+            UnopenedInARow = Whole(_plain, "sgc_snowflake_unopened_in_a_row"),
+            NatType = _nat,
+            BrokerOk = Flag(_plain, "sgc_snowflake_broker_ok"),
+            BrokerLastOk = Time(_plain, "sgc_snowflake_broker_last_ok_seconds"),
+            BrokerNameBlocked = Flag(_plain, "sgc_snowflake_broker_name_blocked") == true,
+            BridgeOk = Flag(_plain, "sgc_snowflake_bridge_ok"),
+            BridgeRetryAt = Time(_plain, "sgc_snowflake_bridge_retry_at_seconds"),
+            DayKB = Whole(_dayIn + _dayOut),
+            PeriodKB = Whole(_periodIn + _periodOut),
+            DayConnections = Whole(_plain, "sgc_snowflake_day_connections"),
+            PeriodConnections = Whole(_plain, "sgc_snowflake_month_connections"),
+            PeriodStart = Time(_plain, "sgc_snowflake_period_start_seconds"),
+            TotalsSince = Time(_plain, "sgc_snowflake_totals_since_seconds"),
+            CapKB = Whole(_plain, "sgc_snowflake_cap_kb"),
+            RateMbit = _plain.TryGetValue("sgc_snowflake_rate_limit_mbit", out double rate) && rate >= 0 && rate <= SnowflakeProxy.MaxMbit && rate == Math.Floor(rate) ? (int)rate : null,
+            Starts = Whole(_plain, "sgc_snowflake_proxy_starts"),
+            Countries = [.. _countries.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => new CountryCount(c.Key, c.Value))],
+            Version = _version,
+            SettingsSha256 = _settingsSha,
+            ConnectionCost = _cost,
+            PastMonths = [.. _months.OrderByDescending(m => m.Key.To).ThenByDescending(m => m.Key.From).Take(Core.PastMonths.Most)
                 .Select(m => new PastMonth(m.Key.From, m.Key.To, Whole(m.Value.In + m.Value.Out), Whole(m.Value.Connections)))],
-            PastDays = [.. pastDays.OrderBy(d => d.Key).Select(d => new PastDay(d.Key, Whole(d.Value.KB), Whole(d.Value.Connections)))],
+            PastDays = [.. _days.OrderBy(d => d.Key).Select(d => new PastDay(d.Key, Whole(d.Value.KB), Whole(d.Value.Connections)))],
         };
-        return true;
     }
 
     private static ProxyState StateOf(string name) => name switch
@@ -333,7 +346,7 @@ public static partial class SnowflakeMetrics
     private static long Whole(double v) => v <= 0 ? 0 : v >= long.MaxValue ? long.MaxValue : (long)v;
 
     private static long Whole(Dictionary<string, double> values, string name) =>
-        values.TryGetValue(name, out double v) ? (v <= 0 ? 0 : v >= long.MaxValue ? long.MaxValue : (long)v) : 0;
+        values.TryGetValue(name, out double v) ? Whole(v) : 0;
 
     private static bool? Flag(Dictionary<string, double> values, string name) =>
         values.TryGetValue(name, out double v) ? v switch { >= 1 => true, 0 => false, _ => null } : null;

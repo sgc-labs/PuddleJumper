@@ -106,19 +106,18 @@ public static partial class SnowflakeConf
             if (InRange(v, low, high) is not { } n) { why = $"{key} is not a whole number from {low} to {high}"; return false; }
             numbers[key] = n;
         }
-        bool spread = false;
-        if (seen.Remove("CapSpread", out string? sp)) { if (sp is not ("0" or "1")) { why = "CapSpread is not 0 or 1"; return false; } spread = sp == "1"; }
-        bool metered = false;
-        if (seen.Remove("PauseOnMetered", out string? pm)) { if (pm is not ("0" or "1")) { why = "PauseOnMetered is not 0 or 1"; return false; } metered = pm == "1"; }
+        if (!TakeFlag(seen, "CapSpread", unsaid: false, out bool spread, out why)) { return false; }
+        if (!TakeFlag(seen, "PauseOnMetered", unsaid: false, out bool metered, out why)) { return false; }
         int rate = 0;
-        if (seen.Remove(RateKey, out string? r)) { if (InRange(r, 0, SnowflakeProxy.MaxMbit) is not { } mbit) { why = $"{RateKey} is not a whole number from 0 to {SnowflakeProxy.MaxMbit}"; return false; } rate = mbit; }
-        bool geo = false, geo6 = false;
-        if (seen.Remove("GeoIP", out string? g)) { if (g != "geoip") { why = "GeoIP is not geoip"; return false; } geo = true; }
-        if (seen.Remove("GeoIPv6", out string? g6)) { if (g6 != "geoip6") { why = "GeoIPv6 is not geoip6"; return false; } geo6 = true; }
-        bool keepLogs = true;
-        if (seen.Remove("KeepLogs", out string? k)) { if (k is not ("0" or "1")) { why = "KeepLogs is not 0 or 1"; return false; } keepLogs = k == "1"; }
-        bool test = false;
-        if (seen.Remove("TestRun", out string? t)) { if (t is not ("0" or "1")) { why = "TestRun is not 0 or 1"; return false; } test = t == "1"; }
+        if (seen.Remove(RateKey, out string? said))
+        {
+            if (InRange(said, 0, SnowflakeProxy.MaxMbit) is not { } mbit) { why = $"{RateKey} is not a whole number from 0 to {SnowflakeProxy.MaxMbit}"; return false; }
+            rate = mbit;
+        }
+        if (!TakeFile(seen, "GeoIP", "geoip", out bool geo, out why)) { return false; }
+        if (!TakeFile(seen, "GeoIPv6", "geoip6", out bool geo6, out why)) { return false; }
+        if (!TakeFlag(seen, "KeepLogs", unsaid: true, out bool keepLogs, out why)) { return false; }
+        if (!TakeFlag(seen, "TestRun", unsaid: false, out bool test, out why)) { return false; }
         foreach ((string key, string value) in TestEndpoints)
         {
             bool has = seen.Remove(key, out string? e);
@@ -126,8 +125,40 @@ public static partial class SnowflakeConf
             if (!test && has) { why = $"{key} may only be set for a test proxy"; return false; }
         }
         if (seen.Count > 0) { why = $"a key Puddle Jumper does not write: {seen.Keys.First()}"; return false; }
-        settings = new SnowflakeSettings(numbers["Capacity"], numbers["MetricsPort"], numbers["CapGB"], numbers["CapDay"], numbers["PauseOnBattery"] == 1, numbers["Enabled"] == 1, geo, geo6, test, keepLogs, spread, metered, rate);
+        settings = new SnowflakeSettings(
+            Capacity: numbers["Capacity"],
+            MetricsPort: numbers["MetricsPort"],
+            CapGB: numbers["CapGB"],
+            CapDay: numbers["CapDay"],
+            PauseOnBattery: numbers["PauseOnBattery"] == 1,
+            Enabled: numbers["Enabled"] == 1,
+            GeoIP: geo,
+            GeoIPv6: geo6,
+            TestRun: test,
+            KeepLogs: keepLogs,
+            CapSpread: spread,
+            PauseOnMetered: metered,
+            RateMbit: rate);
         return true;
+    }
+
+    /// <summary>Takes a switch out of <paramref name="seen"/>. False, with a reason, when it is there and is not 0 or 1.</summary>
+    private static bool TakeFlag(Dictionary<string, string> seen, string key, bool unsaid, out bool on, out string why)
+    {
+        on = unsaid;
+        why = string.Empty;
+        if (!seen.Remove(key, out string? value)) { return true; }
+        if (value is not ("0" or "1")) { why = $"{key} is not 0 or 1"; return false; }
+        on = value == "1";
+        return true;
+    }
+
+    /// <summary>The same for a country file, which can have one name only.</summary>
+    private static bool TakeFile(Dictionary<string, string> seen, string key, string name, out bool there, out string why)
+    {
+        there = seen.Remove(key, out string? value);
+        why = there && value != name ? $"{key} is not {name}" : string.Empty;
+        return why.Length == 0;
     }
 
     /// <summary>What can still be read of a damaged settings file (<see cref="Salvage"/>).</summary>

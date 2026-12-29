@@ -44,8 +44,7 @@ internal sealed class GeoIpRefresh(IProxyConf conf, IProxyLists lists, IGeoIpSou
     {
         if (found.V4.AsSpan().SequenceEqual(old4) && found.V6.AsSpan().SequenceEqual(old6)) { return false; }
         if (found.Generated is not { } made) { return false; }
-        DateTime? a = GeoIpLists.GeneratedOn(old4), b = GeoIpLists.GeneratedOn(old6);
-        DateTime? had = a is { } x && b is { } y ? (x < y ? x : y) : null;
+        DateTime? had = GeoIpLists.GeneratedOn(old4, old6);
         return had is null || made > had;
     }
 
