@@ -158,7 +158,7 @@ The sentence is "They cannot reach your files." (#12). The app says it behind Le
 What About and the README say under "Is it safe for me?" rests on these:
 - The sharing program only passes on other people's traffic (`snowflake\host\host.go`), so the person at this PC does not use Tor.
 - Helpers reach the PC over WebRTC, whose data channels are always encrypted with DTLS. Data goes on to the Tor Project's server only over TLS (`RelayDomainNamePattern`, and no `AllowNonTLSRelay`, in `host.go`). Tor's own encryption sits inside both. That the internet provider sees connections and not content follows from this. No Tor Project page says it.
-- The people helped see the PC's address, as the library's help for its outbound address says. Sites they visit see a Tor exit relay's address (the Tor Project, "Types of relays").
+- The people helped see the PC's address, as the library's help for its outbound address says. Sites they visit see a Tor exit relay's address (the Tor Project's page on the types of relays). What is said of Tor follows the Tor Project's own page on it.
 - Not sharing while a VPN is connected is asked for on the Tor Project's support page on running a Snowflake proxy.
-- The answer about the law points to the Tor Project's "Legal FAQ for Tor Relay Operators". It covers United States law and is not legal advice.
-- The answer about travel says Stop sharing, because a stop is kept in a file and stays through a restart ("Stop and Start" above).
+- The answer about the law points to the Tor Project's legal FAQ for relay operators. It covers United States law and is not legal advice.
+- The answer about travel says Stop sharing, because a stop is kept in a file and stays through a restart ([Stop and Start](#stop-and-start)).

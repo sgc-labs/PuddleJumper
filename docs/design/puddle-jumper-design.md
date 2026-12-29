@@ -87,7 +87,7 @@ Puddle Jumper is the thing that shares. Nothing says "the proxy" to a person.
 - **The picture** says what the statement says, in shapes, so a screen reader does not meet it. The ring is lit while sharing works, and the craft comes through it while people are being helped. In every other state the ring is dark. The first people after sharing was off are the app's one signature moment.
 - **Nothing moves.** A notice, and the text Learn more opens, take their room from the picture. The button and the bar stay where they are in every state, and with no button its room is kept (`MainWindowDesignedSizeTests`). At large text the picture gives way before a word does, and the statement scrolls last (`MainWindowTextSizeTests`).
 
-The words of each state are in `SnowflakeSummary`, and when each is said in `ProxyStatus`. These follow a rule that the words do not show:
+The words of each state are in `SnowflakeSummary`. When each is said is there, in `ProxyStatus` and in `PcNotices`. These follow a rule that the words do not show:
 
 | State | Said when | Button |
 |---|---|---|
@@ -105,7 +105,7 @@ The words of each state are in `SnowflakeSummary`, and when each is said in `Pro
 | Cannot check sharing, with a newer version to get | this version does not know the state it was told, so it may still be on | Open the download page |
 
 - **Connections are failing.** With outbound UDP blocked, every match failed (4 of 4 in a test machine) while the window said that sharing was ready. A stricter home router alone sees some fail (2 of 6 one evening). Six in a row is about 9 minutes on a blocked network, and rare on one that works. The app cannot tell what blocks the connections, so it names what may, and not how to unblock it.
-- **Something went wrong has no "Try now".** The sharing program waits five minutes after such a run, and only a new process clears the wait. The people signed in may not stop the service, so a button would need Windows' permission.
+- **Something went wrong has no "Try now".** The sharing program waits five minutes after a run that could not start, and only a new process clears the wait. The people signed in may not stop the service, so a button would need Windows' permission.
 - **A stricter router is a note, not a warning.** The ring stays lit, since nothing needs changing.
 - **While sharing works,** Learn more says `Stop sharing while a VPN is connected. Press Start sharing afterwards.` The app does not look for a VPN, so it says this to everyone. Then: "Your firewall may show addresses you do not know. Many are people you are helping." "Many", not "all": the servers sharing uses are among them.
 - **"Windows Firewall is off."** is a notice beside the state: sharing is as well as it was, but the rule that keeps people off the home network does nothing. It is said while sharing is on and the firewall is off for every network this PC is on. An administrator gets Open firewall settings; another account is told who can turn it on. Where another maker's firewall is on, or Windows does not say, nobody is asked for anything.

@@ -85,7 +85,7 @@ The setup program has not been shown to be reproducible. So the file that is tes
 
 **On GitHub's machine first** (#310). Run the Installer workflow by hand on the commit to be released. It takes minutes, and shows a silent install, repair, update or removal that is broken.
 
-The installer test in the virtual machines, on that exact file: install, repair, upgrade and removal (`lib\sgc-shared\docs\installer-lifecycle.md`). It writes the record the release gate asks for. What it does not cover is in the packaging page.
+The installer test in the virtual machines, on that exact file: install, repair, upgrade and removal (`lib\sgc-shared\docs\installer-lifecycle.md`). It writes the record the release gate asks for. The full list is section 13 of `docs\dev\manual-checks.md`.
 
 ## 7. Look at the app on a real PC
 

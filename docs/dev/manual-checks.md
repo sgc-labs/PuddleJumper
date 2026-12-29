@@ -1,8 +1,8 @@
 # Manual checks for Puddle Jumper
 
-What only a real PC can show: a screen reader, a second monitor, a slow start, another language of Windows. Run them on the installed copy. A virtual machine is fine for all but 5.
+What only a real PC can show: a screen reader, a second monitor, a slow start, another language of Windows. Run 1 to 12 on the installed copy. A virtual machine is fine for all but 5.
 
-Write down what you saw. When something is wrong, record the exact words on screen or spoken, the time, and a picture. "Record" means nobody knows yet what happens. The install and removal checks of a release are in 13.
+Write down what you saw. When something is wrong, record the exact words on screen or spoken, the time, and a picture. "Record" means nobody knows yet what happens. Section 13 is the install and removal checks of a release.
 
 ## 1. Narrator: Settings
 
