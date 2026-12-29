@@ -1,6 +1,6 @@
 # Releasing Puddle Jumper
 
-The whole job, in order, from `main` to a published release and what follows it. The installer's own facts are in [the packaging page](packaging-puddle-jumper.md); where the two differ, trust that one. This page calls `sgc-snowflake.exe`, the program that does the sharing, the proxy program.
+The whole job, in order, from `main` to a published release and what follows it. The installer's own facts are in [the packaging page](packaging-puddle-jumper.md). This page calls `sgc-snowflake.exe`, the program that does the sharing, the proxy program.
 
 - Every version before 1.0.0 is a pre-release. Releases are not signed until the SignPath Foundation accepts the project, and none waits for it (`docs\decisions.md`).
 - The one download is `PuddleJumperSetup-<version>.exe`. The MSI alone is never published: it would install without the setup window, its checks and its words.
@@ -30,6 +30,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\check.ps1 -Ps -Publish
 
 It must print only PASS.
 
+`-Publish` also shows what the publish holds: read the notices against it.
+
 Then the tests that need an administrator, in a throwaway virtual machine or on a spare PC, with one Windows permission prompt:
 
 ```powershell
@@ -57,6 +59,8 @@ The audit, as `lib\sgc-shared\AGENTS.md`, section 7, says. No version change or 
 Then change the version in `Directory.Build.props`, and nothing else. Run the checks of step 2 again on that commit, and push it.
 
 ## 5. Build the setup program
+
+On the PC that runs the virtual machines: the file published must be the file tested.
 
 Before:
 
@@ -112,6 +116,8 @@ Never restart a real Tor bridge or relay for these checks.
 `lib\sgc-shared\tools\Test-ReleaseGate.ps1` asks for both: the release audit, and the installer test's record for this very setup program. No tag or release before it passes.
 
 ## 10. The checksums and Defender
+
+In steps 10 and 11, `0.9.3` stands for the version being released. Write the new one out in each command, never as a variable: the release hook refuses a file name it cannot read.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\tools\Get-ReleaseSums.ps1 -Setup dist\PuddleJumper\releases\PuddleJumperSetup-0.9.3.exe -Also LICENSE,THIRD-PARTY-NOTICES.md -Out dist\PuddleJumper\SHA256SUMS.txt"
@@ -182,10 +188,9 @@ The table goes in #3. For each company that flags a file, a false-positive repor
 **Every public page, in the same piece of work.** A public page describes what is on the Releases page, not unreleased work. Read each again: `README.md` (version, file name, the Windows it works on, how to update), `src\PuddleJumper.App\README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `THIRD-PARTY-NOTICES.md`, `docs\for-it-departments.md`, `docs\security-reviewers.md`, the shared library's `README.md` and notices, and the organisation's profile page. The pages of older releases stay as published.
 
 **Signing**, once SignPath accepts the project. It needs a build made by GitHub Actions, so the release workflow and its attestations come with it.
-- The order, and what is not to be signed yet, are in the packaging page, "Signing".
-- These libraries are signed: our own `PuddleJumper.App.dll`, `PuddleJumper.Core.dll`, `PuddleJumper.Elevated.dll`, `Sgc.Core.dll`, `Sgc.Shell.dll` and the setup window's `Sgc.Setup.dll`, and the tray icon library's `H.NotifyIcon.dll`, `H.NotifyIcon.Wpf.dll` and `H.GeneratedIcons.System.Drawing.dll`. Microsoft's files are signed already.
+The order, and what is signed and what is not yet, are in the packaging page, "Signing".
 
-**Where it is listed.** GitHub Releases only until 1.0.0. Then winget, AlternativeTo and the awesome-tor list, each saying the app is not made or endorsed by the Tor Project. Not the Microsoft Store: the app runs a Windows service. The text is `docs\puddle-jumper-store-listing.md`. Before the winget request, in the Windows 11 virtual machine, `winget install --manifest <folder>` and `winget uninstall --id SGCLabs.PuddleJumper --silent` must both exit 0 and leave nothing (#9).
+**Where it is listed.** GitHub Releases only until 1.0.0. Then winget, AlternativeTo and the awesome-tor list, each saying the app is not made or endorsed by the Tor Project. Not the Microsoft Store: the app runs a Windows service. The text is `docs\puddle-jumper-store-listing.md`. For winget the setup program is `InstallerType: burn`, `Scope: machine`. Before the request, after a full Defender scan of the installed app and in the Windows 11 virtual machine, `winget install --manifest <folder>` and `winget uninstall --id SGCLabs.PuddleJumper --silent` must both exit 0 and leave nothing (#9).
 
 ## If something fails
 

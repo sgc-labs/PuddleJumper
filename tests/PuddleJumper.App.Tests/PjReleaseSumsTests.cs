@@ -124,22 +124,20 @@ public sealed class PjReleaseSumsTests
     }
 
     /// <summary>
-    /// Since #130 the app's and the helper's own code is in .dll files beside them. The release page's signing step names every .dll file the packaging page's
-    /// "Signing" says is to be signed, so the two never disagree; and its checksum step names our seven .dll files the list carries.
+    /// Since #130 the app's and the helper's own code is in .dll files beside them. The packaging page's "Signing" is the one list of the .dll files to be
+    /// signed: the release page's signing step points to it and names none, so the two never disagree. Its checksum step names our seven .dll files the list carries.
     /// </summary>
     [Fact]
-    public void ReleasePageNamesEveryLibraryToSign()
+    public void ReleasePagePointsToTheOneListOfLibrariesToSign()
     {
         string packaging = File.ReadAllText(Repo.File("docs/packaging-puddle-jumper.md"));
-        string signing = packaging[packaging.IndexOf("## Signing", StringComparison.Ordinal)..packaging.IndexOf("## Steps to publish", StringComparison.Ordinal)];
+        string signing = packaging[packaging.IndexOf("## Signing", StringComparison.Ordinal)..packaging.IndexOf("## Still to run in the virtual machines", StringComparison.Ordinal)];
         string[] libraries = [.. System.Text.RegularExpressions.Regex.Matches(signing, "`([A-Za-z.]+\\.dll)`").Select(m => m.Groups[1].Value).Distinct()];
         Assert.Equal(9, libraries.Length);   // our five, the tray icon library's three, the setup window's Sgc.Setup.dll; Sgc.Shell.dll is named for both
         string page = File.ReadAllText(Repo.File("docs/release-puddle-jumper.md"));
         string step = page[page.IndexOf("**Signing**, once SignPath", StringComparison.Ordinal)..page.IndexOf("**Where it is listed.**", StringComparison.Ordinal)];
-        foreach (string library in libraries)
-        {
-            Assert.True(step.Contains("`" + library + "`", StringComparison.Ordinal), library + " is to be signed (docs/packaging-puddle-jumper.md) but the release page's signing step does not name it");
-        }
+        Assert.Contains("are in the packaging page, \"Signing\"", step, StringComparison.Ordinal);
+        Assert.DoesNotContain(".dll`", step, StringComparison.Ordinal);
         Assert.Contains("are not ours and are not listed", page, StringComparison.Ordinal);
     }
 

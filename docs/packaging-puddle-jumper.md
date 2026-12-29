@@ -2,7 +2,7 @@
 
 A release is one file: a setup program built with WiX 7.0.1 around an MSI, with the family's setup window. It is not signed.
 
-The setup programs published as 0.9.0 (14 Dec 2026), 0.9.1 (22 Dec 2026), 0.9.2 (24 Dec 2026) and 0.9.3 (29 Dec 2026) were installed, repaired, upgraded and removed in the Windows 10 22H2 and Windows 11 test machines, and passed. From 0.9.2 the installer also gets sharing ready (#278), and that was tried there with the published setup program too.
+How a release is made, step by step, is in the [release guide](release-puddle-jumper.md).
 
 ## Build it
 
@@ -192,26 +192,12 @@ Nothing is signed yet. When it is:
 - **The tray icon library** is not signed by its makers, so we sign its three files: `H.NotifyIcon.dll`, `H.NotifyIcon.Wpf.dll` and `H.GeneratedIcons.System.Drawing.dll`. Everything else beside the programs is signed by Microsoft (checked on 9 Dec 2026).
 - **The setup window** (with `Sgc.Setup.dll` and `Sgc.Shell.dll`) and the MSI are signed before the setup program is built around them.
 - **The setup program** is signed last. WiX's engine is taken out (`wix burn detach`), signed and put back (`wix burn reattach`) first. This has not been tried. Whether SignPath signs a WiX setup program is still to ask (#110).
+- **Then start the signed launcher, and the helper alone,** with a made-up `DOTNET_ROOT`. Both must exit with 2, the helper's own refusal. A 3 means the launcher did not start the helper, so nothing was checked.
 - **`sgc-snowflake.exe` is best left unsigned.** Setup accepts only the bytes that `PinnedExeSha256` names, and a signature changes them.
 
 Not checked: whether Smart App Control stops the unsigned `sgc-snowflake.exe`, or a signed launcher in front of an unsigned helper. If it stops the service, the answer is another design and not a weaker check: the helper checks the signature and the unsigned hash, or the pin becomes the hash of the signed file.
 
 Until then, Windows' permission question shows the file name `PuddleJumper.Elevated.exe` and "Publisher: Unknown".
-
-## Steps to publish
-
-The [release guide](release-puddle-jumper.md) has the whole job. This is the installer's part, in order.
-
-1. Run `tests\Run-ElevatedTests.ps1` in a throwaway virtual machine or on a spare PC.
-2. Refresh the country lists when they are old ([`geoip-lists.md`](geoip-lists.md)).
-3. Build the sharing program from its pinned source: `powershell -File snowflake\build.ps1 -Check`. It builds twice and fails unless both match `SHA256SUMS`.
-4. Check every sentence in the app, the README and the listings against the code, and the notices against what a trial build contains.
-5. Once the release audit has passed and the version is changed, publish and pack, on the PC that runs the virtual machines: the file published must be the file tested. A signed release would be built on GitHub instead, by a workflow that is not written.
-6. Sign, once #13 is decided, in the order above. Then start the signed launcher, and the helper alone, with a made-up `DOTNET_ROOT`. Both must exit with 2, the helper's own refusal. A 3 means the launcher did not start the helper, so nothing was checked.
-7. Run the list below in the test machines, on the exact setup program to publish.
-8. Make `SHA256SUMS.txt` with `tools\Get-ReleaseSums.ps1`, after the last signature. It runs Microsoft Defender's check first.
-9. Attest, then tag and publish, with the setup program and nothing else of the installer. A file that is out is never replaced: a fix is a new version.
-10. Then winget (`InstallerType: burn`, `Scope: machine`), after a full Defender scan of the installed app.
 
 ## Still to run in the virtual machines
 
@@ -246,7 +232,5 @@ Before each release, on Windows 10 and Windows 11, recorded as the lifecycle rec
 
 ## Not done
 
-- Nothing is signed.
-- There is no release workflow on GitHub: a release is built on a PC.
 - The button **Open the installed copy**, offered to a copy run from Downloads, was tested with a stand-in and not on a real install.
 - The time the folder check takes on a real install has not been measured.
