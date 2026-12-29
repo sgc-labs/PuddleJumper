@@ -4,6 +4,7 @@
 - The app is for people who are not technical: use plain words, and give every fix a button.
 - Every window has to work with a keyboard, a screen reader, high contrast and large text. The full list is in [the shared review checklist](https://github.com/sgc-labs/sgc-shared/blob/main/docs/review-checklist.md).
 - Add a test that fails without your change. `tests\check.ps1` runs the checks, and the build treats warnings as errors.
+- The check also runs four code checkers. Get them once with PowerShell 7: `pwsh lib\sgc-shared\tools\checkers\Get-CodeCheckers.ps1 -Repo .`. They go into `.sgc-labs` in your user folder.
 - Keep names, addresses, IP addresses, keys and paths out of code, tests and issues. The check catches some of them, not all.
 - `lib/sgc-shared` is changed in [its own repository](https://github.com/sgc-labs/sgc-shared).
 - Security problems go through [SECURITY.md](SECURITY.md), not a public issue.
