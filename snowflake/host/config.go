@@ -115,15 +115,15 @@ func (c *Config) set(key, value string) error {
 		return err
 	case "MetricsPort":
 		v, err := parseRange(value, 1024, 65535)
-		c.MetricsPort = int(v)
+		c.MetricsPort = v
 		return err
 	case "CapGB":
 		v, err := parseRange(value, 0, 999999)
-		c.CapGB = v
+		c.CapGB = int64(v)
 		return err
 	case "CapDay":
 		v, err := parseRange(value, 1, 28)
-		c.CapDay = int(v)
+		c.CapDay = v
 		return err
 	case "CapSpread":
 		v, err := parseBool(value)
@@ -131,7 +131,7 @@ func (c *Config) set(key, value string) error {
 		return err
 	case "RateMbit":
 		v, err := parseRange(value, 0, 10000)
-		c.RateMbit = int(v)
+		c.RateMbit = v
 		return err
 	case "PauseOnBattery":
 		v, err := parseBool(value)
@@ -180,11 +180,11 @@ func (c *Config) set(key, value string) error {
 	return errors.New("unknown key")
 }
 
-func parseRange(s string, lo, hi int64) (int64, error) {
+func parseRange(s string, lo, hi int) (int, error) {
 	if !uintPattern.MatchString(s) {
 		return 0, errors.New("must be a whole number")
 	}
-	v, err := strconv.ParseInt(s, 10, 64)
+	v, err := strconv.Atoi(s)
 	if err != nil || v < lo || v > hi {
 		return 0, fmt.Errorf("must be %d to %d", lo, hi)
 	}

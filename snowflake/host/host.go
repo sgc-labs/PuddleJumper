@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	hostVersion     = "7"
+	hostVersion     = "8"
 	upstreamModule  = "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2"
 	upstreamCommit  = "2a60d8d28fc4c98a76e6297332208e5ae68f46d9" // tag v2.15.5; see UPSTREAM.txt
 	summaryInterval = 10 * time.Second                           // how often the library reports traffic
