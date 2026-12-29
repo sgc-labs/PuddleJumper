@@ -94,35 +94,12 @@ Not proven:
 - Nothing is lost or delayed on loopback, and the test broker answers at once. The program sees more connections in a day than it would.
 - Not covered: a network check that gets an answer, a broker that answers with errors, a pause or a settings change with people connected, battery, and the data limit.
 
-## Runs so far
+## Handles that climb at 50 people
 
-Five full runs, mixed: four of 8 hours and one of 26. None had a restart or anything off loopback. The three at 10 people were steady. In both at 50 people the checker's verdict is CLIMBING, for the handles alone.
+At 50 people the checker says CLIMBING, for the handles alone. That is a filling up for each thread, not a leak for each connection: in a run of 26 hours (#10) every further handle belonged to a live thread.
 
-| Run | Build | People | Connections | Through the relay | Private memory | Handles | Threads |
-|---|---|---|---|---|---|---|---|
-| 8 to 9 Dec 2026 (#112) | an earlier one | 10 | 3,726 | 1,443 MB | 94 to 95 MB | 364 to 376 | 29 to 30 |
-| 22 Dec 2026 (#278) | `1d962ee7` | 10 | 3,669 | 1,426 MB | 96 to 97 MB | 376 to 390 | 29 to 31 |
-| 23 to 24 Dec 2026 (#10) | `84990f99` | 10 | 3,702, of them 1,248 over IPv6 | 1,433 MB | 93 to 94 MB | 396 to 396 | 31 to 31 |
-| 24 Dec 2026 (#10) | `84990f99` | 50 | 16,679, of them 5,581 over IPv6 | 6,292 MB | 115 to 118 MB | 997 to 1,113 | 99 to 104 |
-| 25 to 26 Dec 2026 (#10), 26 hours | `34186ec9` | 50 | 56,962, of them 19,046 over IPv6 | 22,205 MB | 114 to 116 MB | 770 to 917 | 35 to 83 |
+- Go and Windows keep up to 3 thread handles, 4 events, 2 timers and 1 wait packet for a thread. Some come only when the thread first opens a socket or first asks for this PC's addresses, so it takes hours until each has them all. A new thread brings about 10.
+- A handle to an ended thread, or a fourth thread handle for one thread, would be a leak. Handles that rise while the threads stay level are not.
+- Not proven: where the number of threads ends. It was 82 after 80 minutes and at most 85 in 26 hours.
 
-Memory, handles and threads are the lowest reading of the second hour and of the last one. The run of 23 to 24 Dec is the first with people over IPv6. It and the long run went over midnight, and the two days' totals add up to the month's.
-
-### Why the handles climb at 50 people
-
-The long run's verdict: CLIMBING, for the handles alone. The lowest of an hour went from 770 to 917, about 104 a day, and the limit is 24. Private memory, working set, Go heap, goroutines and threads were steady.
-
-The reason is a filling up for each thread, not a leak for each connection. In the long run the handles were counted by type once an hour, and each thread handle was followed to its thread five times.
-
-- All 147 further handles belong to threads: 84 thread handles, 54 events, 6 timers and 3 wait packets.
-- Go and Windows keep up to 3 thread handles, 4 events, 2 timers and 1 wait packet for a thread. Some come only when the thread first opens a socket or first asks for this PC's addresses, so it takes hours until each has them all.
-- No handle pointed to an ended thread, and no thread had more than 3.
-- With 80 threads the handles rose from 770 to 871 and stood there for the last two hours, while 4,425 more people connected. Three more threads brought 46 more handles.
-
-A handle to an ended thread, or a fourth for one thread, would prove this wrong. Handles that rise while the threads stay level do not: that is the filling up.
-
-Not proven: where the number of threads ends. It was 82 after 80 minutes and at most 85 in 26 hours. Each new one brings about 10 handles.
-
-A first try of the long run ended after 3 hours, when every process of the test ended at once. The last reading was normal, Windows logged no crash, and the cause is not known.
-
-Still to do (#10): the quiet, silent and flapping profiles.
+At 10 people nothing climbs. Still to do (#10): the quiet, silent and flapping profiles.

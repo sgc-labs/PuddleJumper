@@ -105,9 +105,7 @@ The installer runs `snowflake-install` once everything else has succeeded, for a
 
 Every line is a number, a time or a phrase from a fixed list, so it holds no folder, name or address. Another account than the one named in the service's rules cannot read the program's log, and the file says so. With logs turned off, the logs are not read; if the helper's log is empty too, no file is made.
 
-## What was run, and what was not
-- **The administrator tests** ran on Windows 10 (19045) and Windows 11 (26300) test machines on 21 Dec 2026, on commit `455dffe`: 1,671 passed, 8 skipped by design, none failed, on each. The test that sets up, changes and removes the real sharing program passed on both on 19 Dec 2026. GitHub runs the others at every build and skips that one.
-- **In a Windows 11 test machine** with the real service, the program in use was changed by one byte and put right from the app's button of that time. The settings were kept and sharing ran again. Windows' prompt was off in that machine for this run, so its question was not seen. The removal from Windows' list of apps and a quiet `/x /qn` removed everything, and an update and a repair did not run it.
-- **Not run:** a replacement that fails or is cut short with the real service; the totals compared before and after; a paused sharing, or a stopped and disabled service; the check for the country lists in a real install, and its button through the real helper; that the real sharing program loads the two lists and counts a country; that an update keeps the support log; Windows' own save box for the log file.
+## What was not run
+With the real service or a real install, these have not been run: a replacement that fails or is cut short with the real service; the totals compared before and after; a paused sharing, or a stopped and disabled service; the check for the country lists in a real install, and its button through the real helper; that the real sharing program loads the two lists and counts a country; that an update keeps the support log; Windows' own save box for the log file.
 
 Before each release the list in [`packaging-puddle-jumper.md`](packaging-puddle-jumper.md), "Still to run in the virtual machines", is run on the exact setup program.
