@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
-using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
@@ -11,18 +11,8 @@ namespace PuddleJumper.Core.Tests;
 /// </summary>
 public sealed class SnowflakeServiceRecordTests
 {
-    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
-    private const string Service = "SgcSnowflake";
-
-    private static Dictionary<string, JsonElement> SetupArgs() => new()
-    {
-        ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(0),
-        ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false),
-    };
-
     private static Task<ElevatedResult> SetUpAsync(FakePc pc) =>
-        ElevatedRunner.RunAsync(new SnowflakeSetup(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, records: pc),
-            new ElevatedRequest(SnowflakeSetup.OperationName, SetupArgs(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        Proxy.RunAsync(Proxy.SetUp(pc, records: pc), SetUpArgs());
 
     private static Task<ElevatedResult> RemoveAsync(FakePc pc) =>
         ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, records: pc),

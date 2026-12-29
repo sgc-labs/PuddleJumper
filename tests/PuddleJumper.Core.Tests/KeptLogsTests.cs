@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
@@ -233,7 +233,6 @@ public sealed class KeptLogsTests
     [Fact]
     public void ARunsKeepLogsDecidesElseTheCurrentChoice()
     {
-        static Dictionary<string, JsonElement> Args(params (string, object)[] values) => values.ToDictionary(v => v.Item1, v => JsonSerializer.SerializeToElement(v.Item2));
         Assert.False(SnowflakeLogChoice.KeepsSupportLog(Args(("keepLogs", false)), keepingNow: true));   // turning them off: this run is not logged
         Assert.False(SnowflakeLogChoice.KeepsSupportLog(Args(("keepLogs", false), ("deleteLogs", true)), keepingNow: true));
         Assert.True(SnowflakeLogChoice.KeepsSupportLog(Args(("keepLogs", true)), keepingNow: false));   // turning them on: it may be

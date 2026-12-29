@@ -1,25 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
-using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>The folder above the proxy's (ProgramData\SGC Labs): a setup that makes it and fails, or a removal, leaves the PC as it was found, and never touches one that holds anything else.</summary>
 public sealed class SnowflakeParentFolderTests
 {
-    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
-    private const string Service = "SgcSnowflake";
-
-    private static Dictionary<string, JsonElement> SetupArgs() => new()
-    {
-        ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(0),
-        ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false),
-    };
-
     private static Task<ElevatedResult> SetUp(FakePc pc) =>
-        ElevatedRunner.RunAsync(new SnowflakeSetup(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc),
-            new ElevatedRequest(SnowflakeSetup.OperationName, SetupArgs(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        Proxy.RunAsync(Proxy.SetUp(pc, inventory: pc), SetUpArgs());
 
     private static Task<ElevatedResult> Remove(FakePc pc) =>
         ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask),
@@ -156,10 +146,7 @@ public sealed class SnowflakeParentFolderTests
             case "a firewall rule": blocks.Rules[SnowflakeProxy.HomeNetworkBlockName(Service)] = exe; break;
             case "an empty folder": (pc.FolderRoot, pc.LeftEmpty) = (Root, true); break;
         }
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service,
-            delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, blocks: blocks);
-        ElevatedRequest request = new(SnowflakeSetup.OperationName, SetupArgs(), Guid.NewGuid().ToString("D"));
-        ElevatedResult r = await ElevatedRunner.RunAsync(setup, request, _ => Task.CompletedTask, CancellationToken.None);
+        ElevatedResult r = await Proxy.RunAsync(Proxy.SetUp(pc, inventory: pc, limits: pc, blocks: blocks), SetUpArgs());
         Assert.Equal(left == "nothing" ? (ElevatedRunner.PutBack, true) : (ElevatedRunner.PutBackButRepairs, false), (r.Reason, r.Undone));
         Assert.Empty(pc.Limits);
         Assert.Empty(blocks.Rules);
@@ -191,8 +178,8 @@ public sealed class SnowflakeParentFolderTests
     private static async Task<(ElevatedResult, List<string>)> SetUpSaying(FakePc pc)
     {
         List<string> said = [];
-        ElevatedResult r = await ElevatedRunner.RunAsync(new SnowflakeSetup(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc),
-            new ElevatedRequest(SnowflakeSetup.OperationName, SetupArgs(), Guid.NewGuid().ToString("D")), p => { said.Add(p.Say); return Task.CompletedTask; }, CancellationToken.None);
+        ElevatedResult r = await ElevatedRunner.RunAsync(Proxy.SetUp(pc, inventory: pc),
+            new ElevatedRequest(SnowflakeSetup.OperationName, SetUpArgs(), Guid.NewGuid().ToString("D")), p => { said.Add(p.Say); return Task.CompletedTask; }, CancellationToken.None);
         return (r, said);
     }
 

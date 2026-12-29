@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
-using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
@@ -11,22 +11,12 @@ namespace PuddleJumper.Core.Tests;
 /// </summary>
 public sealed class SnowflakeHomeNetworkBlockTests
 {
-    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
-    private const string Service = "SgcSnowflake";
     private const string Name = "SgcLabs-SgcSnowflake-HomeNetwork";
     private const string Other = @"C:\Other\other.exe";
     private static readonly string Exe = Path.Join(Root, SnowflakeLayout.ExeName);
 
-    private static Dictionary<string, JsonElement> Args(params (string Key, object Value)[] values) =>
-        values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));
-
-    private static Task<ElevatedResult> RunAsync(IElevatedOperation op, params (string Key, object Value)[] values) =>
-        ElevatedRunner.RunAsync(op, new ElevatedRequest(op.Name, Args(values), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
-
     private static Task<ElevatedResult> SetUpAsync(FakePc pc, FakeHomeNetworkBlocks? blocks) =>
-        RunAsync(
-            new SnowflakeSetup(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, blocks: blocks),
-            ("userSid", FakePc.UserSid), ("capacity", 10), ("capGB", 0), ("capDay", 1), ("pauseOnBattery", false));
+        RunAsync(Proxy.SetUp(pc, inventory: pc, limits: pc, blocks: blocks), SetUpArgs());
 
     private static Task<ElevatedResult> UpdateAsync(FakePc pc, FakeHomeNetworkBlocks blocks) =>
         RunAsync(new SnowflakeUpdate(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, blocks), ("userSid", FakePc.UserSid));
@@ -53,7 +43,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
         Assert.Equal(Exe, blocks.Rules[Name]);
         Assert.Single(blocks.Rules);
         IReadOnlyList<ElevatedStep> steps = new SnowflakeSetup(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, blocks: blocks)
-            .Plan(Args(("userSid", FakePc.UserSid), ("capacity", 10), ("capGB", 0), ("capDay", 1), ("pauseOnBattery", false)));
+            .Plan(SetUpArgs());
         List<string> says = [.. steps.Select(s => s.Say)];
         Assert.Contains("Keeping it off your home network", says);
         Assert.True(says.IndexOf("Keeping it off your home network") < says.IndexOf("Starting sharing"));   // in place before the program first runs

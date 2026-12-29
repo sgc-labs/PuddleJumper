@@ -2,36 +2,20 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
 using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>Changing a running proxy's settings: the file is rewritten, the proxy must show it took it, and any failure puts the old file back.</summary>
 public sealed class SnowflakeSettingsChangeTests
 {
-    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
-    private const string Service = "SgcSnowflake";
-
     private static SnowflakeSettingsChange Change(FakePc pc) => new(pc, pc, pc, pc, pc, Root, pc, pc, Service, (_, _) => Task.CompletedTask, logs: pc, program: pc, pinnedSha256: FakePc.ExeSha);
-
-    private static Dictionary<string, JsonElement> Args(params (string Key, object Value)[] values) =>
-        values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));
 
     /// <summary>The request the app sends: these settings, for the account it runs as.</summary>
     private static Dictionary<string, JsonElement> Mine(params (string Key, object Value)[] values) => Args([("userSid", FakePc.UserSid), .. values]);
 
     private static Task<ElevatedResult> RunAsync(FakePc pc, params (string Key, object Value)[] values) =>
         ElevatedRunner.RunAsync(Change(pc), new ElevatedRequest(SnowflakeSettingsChange.OperationName, Mine(values), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
-
-    private static async Task<FakePc> WithProxyAsync()
-    {
-        FakePc pc = new();
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1);
-        ElevatedResult r = await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName,
-            Args(("userSid", FakePc.UserSid), ("capacity", 10), ("capGB", 0), ("capDay", 1), ("pauseOnBattery", false)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
-        Assert.True(r.Done);
-        pc.Log.Clear();
-        return pc;
-    }
 
     private static SnowflakeSettings Conf(FakePc pc)
     {

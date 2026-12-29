@@ -2,35 +2,17 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
 using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>Removing a Snowflake proxy: only what is proved Puddle Jumper's, checked first, and nothing at all when anything does not match.</summary>
 public sealed class SnowflakeRemoveTests
 {
-    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
-    private const string Service = "SgcSnowflake";
-
     private static SnowflakeRemove Remove(FakePc pc) => new(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, records: pc);
 
     private static Task<ElevatedResult> RunAsync(FakePc pc, Dictionary<string, JsonElement>? args = null) =>
         ElevatedRunner.RunAsync(Remove(pc), new ElevatedRequest(SnowflakeRemove.OperationName, args ?? FakePc.NoArguments, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
-
-    /// <summary>A PC with a proxy set up by the real setup.</summary>
-    private static async Task<FakePc> WithProxyAsync()
-    {
-        FakePc pc = new();
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1);
-        ElevatedResult r = await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName,
-            new Dictionary<string, JsonElement>
-            {
-                ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(0),
-                ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false),
-            }, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
-        Assert.True(r.Done);
-        pc.Log.Clear();
-        return pc;
-    }
 
     [Fact]
     public async Task AProxyWeSetUpIsRemovedWhole()

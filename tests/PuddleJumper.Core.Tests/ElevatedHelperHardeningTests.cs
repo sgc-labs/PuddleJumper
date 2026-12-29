@@ -5,16 +5,13 @@ using System.Globalization;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
-using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>What the review of the elevated path closed: one helper at a time, what is looked at before the helper runs, and the proxy's removal and settings put back as they were.</summary>
 public sealed class ElevatedHelperHardeningTests
 {
-    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
-    private const string Service = "SgcSnowflake";
-
     // ---- one helper at a time
 
     private static HelperLock? Take(string folder) => HelperLock.TryTake(folder, _ => null, elevated: false);
@@ -262,20 +259,6 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     // ---- a removal after a setup or a removal was cut short
-
-    private static Dictionary<string, JsonElement> Args(params (string Key, object Value)[] values) =>
-        values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));
-
-    private static async Task<FakePc> WithProxyAsync()
-    {
-        FakePc pc = new();
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1);
-        ElevatedResult r = await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName,
-            Args(("userSid", FakePc.UserSid), ("capacity", 10), ("capGB", 0), ("capDay", 1), ("pauseOnBattery", false)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
-        Assert.True(r.Done);
-        pc.Log.Clear();
-        return pc;
-    }
 
     private static Task<ElevatedResult> RemoveAsync(FakePc pc) =>
         ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, records: pc), new ElevatedRequest(SnowflakeRemove.OperationName, FakePc.NoArguments, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);

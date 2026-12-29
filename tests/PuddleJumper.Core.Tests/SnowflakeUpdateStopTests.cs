@@ -3,6 +3,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
@@ -12,8 +13,6 @@ namespace PuddleJumper.Core.Tests;
 /// </summary>
 public sealed class SnowflakeUpdateStopTests
 {
-    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
-    private const string Service = "SgcSnowflake";
     private static readonly byte[] OldProgram = Encoding.ASCII.GetBytes("the program before the upgrade");
     private static readonly byte[] Earlier = ProxyStop.Since(new DateTimeOffset(2026, 12, 20, 9, 30, 0, TimeSpan.Zero));
 
@@ -29,13 +28,7 @@ public sealed class SnowflakeUpdateStopTests
     private static async Task<FakePc> WithOldProgramAsync(string state)
     {
         FakePc pc = new();
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, limits: pc);
-        Dictionary<string, JsonElement> args = new()
-        {
-            ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(0),
-            ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false), ["pauseOnMetered"] = JsonSerializer.SerializeToElement(false),
-        };
-        Assert.True((await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None)).Done);
+        Assert.True((await Proxy.RunAsync(Proxy.SetUp(pc, limits: pc), SetUpArgs(("pauseOnMetered", false)))).Done);
         pc.Folder![SnowflakeLayout.ExeName] = OldProgram;
         pc.ServiceState = state;
         pc.Log.Clear();

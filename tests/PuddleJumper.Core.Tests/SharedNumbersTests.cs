@@ -8,6 +8,7 @@ using System.Text.Json;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 using Sgc.Core;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
@@ -255,15 +256,9 @@ public sealed class SharedNumbersTests
         Assert.True(made >= 0 && start > made, string.Join(", ", pc.Log));
     }
 
-    private static Dictionary<string, JsonElement> SetupArgs() => new()
-    {
-        ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(0),
-        ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false),
-    };
-
     private static Task<ElevatedResult> SetUpAsync(FakePc pc) =>
         ElevatedRunner.RunAsync(new SnowflakeSetup(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, records: pc, numbers: pc),
-            new ElevatedRequest(SnowflakeSetup.OperationName, SetupArgs(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+            new ElevatedRequest(SnowflakeSetup.OperationName, SetUpArgs(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     // ---- a hive of the test's own, under this account's ----
 

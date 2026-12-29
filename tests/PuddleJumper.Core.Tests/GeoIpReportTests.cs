@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
@@ -186,14 +187,7 @@ public sealed class GeoIpReportTests
     public async Task TheReadLooksOnlyAtTheStartOfEachFileAndOnlyWhenTheSettingsNameThem()
     {
         FakePc pc = new() { Offered = GeoIpTestLists.Pair(Made) };
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, @"C:\ProgramData\SGC Labs\Snowflake", "SgcSnowflake", delay: (_, _) => Task.CompletedTask, random: _ => 1, geoIp: pc);
-        Dictionary<string, System.Text.Json.JsonElement> args = new()
-        {
-            ["userSid"] = System.Text.Json.JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = System.Text.Json.JsonSerializer.SerializeToElement(10), ["capGB"] = System.Text.Json.JsonSerializer.SerializeToElement(0),
-            ["capDay"] = System.Text.Json.JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = System.Text.Json.JsonSerializer.SerializeToElement(false),
-        };
-        ElevatedResult done = await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName, args, "1"), _ => Task.CompletedTask, CancellationToken.None);
-        Assert.True(done.Done);
+        Assert.True((await Proxy.RunAsync(Proxy.SetUp(pc, geoIp: pc), SetUpArgs())).Done);
         GeoIpReport r = GeoIpReport.Read(pc, @"C:\ProgramData\SGC Labs\Snowflake", pc.Settings(), null, Now);
         Assert.Equal(GeoIpState.Current, r.State);
         Assert.Equal(Made, r.Generated);

@@ -2,14 +2,13 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
 using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>Replacing the sharing program of a proxy that is set up: only by the pinned one, only for this person's own proxy, the old one kept until the new one answers, every failure putting the old one back and started.</summary>
 public sealed class SnowflakeUpdateTests
 {
-    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
-    private const string Service = "SgcSnowflake";
     private static readonly byte[] OldProgram = Encoding.ASCII.GetBytes("the program before the upgrade");
     private static readonly DateTime When = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
 
@@ -25,14 +24,8 @@ public sealed class SnowflakeUpdateTests
     private static async Task<FakePc> WithOldProgramAsync()
     {
         FakePc pc = new();
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, limits: pc);
-        Dictionary<string, JsonElement> args = new()
-        {
-            ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(0),
-            ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false), ["rateMbit"] = JsonSerializer.SerializeToElement(0),
-            ["pauseOnMetered"] = JsonSerializer.SerializeToElement(false),   // an earlier version's set-up writes no such line
-        };
-        Assert.True((await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None)).Done);
+        // pauseOnMetered is off because an earlier version's set-up writes no such line
+        Assert.True((await Proxy.RunAsync(Proxy.SetUp(pc, limits: pc), SetUpArgs(("rateMbit", 0), ("pauseOnMetered", false)))).Done);
         pc.Folder![SnowflakeLayout.ExeName] = OldProgram;
         pc.Log.Clear();
         return pc;

@@ -2,14 +2,13 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
 using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>Putting country lists into a proxy that has none, or newer ones into one that has older ones: only a pair known to be newer, the proxy restarted to use it, and every failure putting back what was there.</summary>
 public sealed class SnowflakeGeoIpUpdateTests
 {
-    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
-    private const string Service = "SgcSnowflake";
     private static readonly DateTime Old = new(2026, 8, 14, 4, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime New = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
 
@@ -27,14 +26,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     private static async Task<FakePc> WithProxyAsync(GeoIpFiles? installed, GeoIpFiles? offered)
     {
         FakePc pc = new() { Offered = installed };
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, geoIp: pc);
-        Dictionary<string, JsonElement> args = new()
-        {
-            ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(0),
-            ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false),
-        };
-        ElevatedResult r = await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
-        Assert.True(r.Done);
+        Assert.True((await Proxy.RunAsync(Proxy.SetUp(pc, geoIp: pc), SetUpArgs())).Done);
         pc.Offered = offered;
         pc.Log.Clear();
         return pc;

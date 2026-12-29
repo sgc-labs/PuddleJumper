@@ -2,30 +2,22 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
 using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>The country lists in a new proxy's folder: where they come from, that they are checked, and that they stay through a settings change and go with a removal.</summary>
 public sealed class SnowflakeGeoIpSetupTests
 {
-    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
-    private const string Service = "SgcSnowflake";
     private static readonly DateTime Made = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
 
     private static SnowflakeSetup Setup(FakePc pc, IGeoIpSource? source) =>
         new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 5, inventory: pc, geoIp: source);
 
-    private static Dictionary<string, JsonElement> Args(params (string Key, object Value)[] more)
-    {
-        Dictionary<string, object> values = new() { ["userSid"] = FakePc.UserSid, ["capacity"] = 10, ["capGB"] = 0, ["capDay"] = 1, ["pauseOnBattery"] = false };
-        foreach ((string key, object value) in more) { values[key] = value; }
-        return values.ToDictionary(p => p.Key, p => JsonSerializer.SerializeToElement(p.Value));
-    }
-
     private static async Task<(ElevatedResult Result, List<string> Said)> SetUpAsync(FakePc pc, IGeoIpSource? source)
     {
         List<string> said = [];
-        ElevatedResult result = await ElevatedRunner.RunAsync(Setup(pc, source), new ElevatedRequest(SnowflakeSetup.OperationName, Args(), Guid.NewGuid().ToString("D")),
+        ElevatedResult result = await ElevatedRunner.RunAsync(Setup(pc, source), new ElevatedRequest(SnowflakeSetup.OperationName, SetUpArgs(), Guid.NewGuid().ToString("D")),
             p => { said.Add(p.Say); return Task.CompletedTask; }, CancellationToken.None);
         return (result, said);
     }

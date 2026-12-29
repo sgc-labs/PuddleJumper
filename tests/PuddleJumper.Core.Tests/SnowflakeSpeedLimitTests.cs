@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
-using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
@@ -11,24 +11,16 @@ namespace PuddleJumper.Core.Tests;
 /// </summary>
 public sealed class SnowflakeSpeedLimitTests
 {
-    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
-    private const string Service = "SgcSnowflake";
     private const string Name = "SgcLabs-SgcSnowflake";
     private static readonly string Exe = Path.Join(Root, SnowflakeLayout.ExeName);
     private static readonly SpeedLimit Another = new(@"C:\Other\x.exe", 1);
     private static readonly byte[] OldProgram = Encoding.ASCII.GetBytes("the program before the upgrade");
 
-    private static Dictionary<string, JsonElement> Args(params (string Key, object Value)[] values) =>
-        values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));
-
-    private static Task<ElevatedResult> RunAsync(IElevatedOperation op, params (string Key, object Value)[] values) =>
-        ElevatedRunner.RunAsync(op, new ElevatedRequest(op.Name, Args(values), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
-
     private static SnowflakeSetup Setup(FakePc pc, bool home = false) =>
-        new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, home: () => home);
+        Proxy.SetUp(pc, inventory: pc, limits: pc, home: () => home);
 
     private static Task<ElevatedResult> SetUpAsync(FakePc pc, int? rate, bool home = false) =>
-        RunAsync(Setup(pc, home), [("userSid", FakePc.UserSid), ("capacity", 10), ("capGB", 0), ("capDay", 1), ("pauseOnBattery", false), .. rate is { } r ? new[] { ("rateMbit", (object)r) } : []]);
+        RunAsync(Setup(pc, home), rate is { } r ? SetUpArgs(("rateMbit", r)) : SetUpArgs());
 
     private static SnowflakeSettingsChange Change(FakePc pc, bool home = false) =>
         new(pc, pc, pc, pc, pc, Root, pc, pc, Service, (_, _) => Task.CompletedTask, pc, program: pc, pinnedSha256: FakePc.ExeSha, home: () => home);

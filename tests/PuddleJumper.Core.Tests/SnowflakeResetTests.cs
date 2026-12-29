@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
 using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
@@ -11,8 +12,6 @@ namespace PuddleJumper.Core.Tests;
 /// </summary>
 public sealed class SnowflakeResetTests
 {
-    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
-    private const string Service = "SgcSnowflake";
     private const string OtherAdministrator = "S-1-5-21-1000000000-2000000000-3000000000-1002";
     private static readonly byte[] MonthSoFar = Encoding.ASCII.GetBytes("{\"month\":41}");
 
@@ -21,7 +20,7 @@ public sealed class SnowflakeResetTests
     private static SnowflakeSettingsChange Change(FakePc pc) => new(pc, pc, pc, pc, pc, Root, pc, pc, Service, Now, logs: pc, program: pc, pinnedSha256: FakePc.ExeSha);
 
     private static Dictionary<string, JsonElement> Args(string account, params (string Key, object Value)[] values) =>
-        values.Prepend(("userSid", account)).ToDictionary(v => v.Item1, v => JsonSerializer.SerializeToElement(v.Item2));
+        Proxy.Args([("userSid", account), .. values]);
 
     private static (string, object) AfterReset => (SnowflakeSettingsChange.AfterResetArgument, true);
 
@@ -39,8 +38,7 @@ public sealed class SnowflakeResetTests
     private static async Task<FakePc> WaitingAsync(string state = "PAUSED", byte[]? stop = null)
     {
         FakePc pc = new();
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: Now, random: _ => 1, limits: pc, records: pc);
-        Assert.True((await RunAsync(setup, Args(FakePc.UserSid, ("capacity", 25), ("capGB", 50), ("capDay", 7), ("pauseOnBattery", false), ("pauseOnMetered", false)))).Done);
+        Assert.True((await RunAsync(Proxy.SetUp(pc, limits: pc, records: pc), Args(FakePc.UserSid, ("capacity", 25), ("capGB", 50), ("capDay", 7), ("pauseOnBattery", false), ("pauseOnMetered", false)))).Done);
         (pc.ServiceState, pc.StopContent) = (state, stop ?? ProxyStop.SettingsReset);
         pc.Totals = new() { ["state.json"] = MonthSoFar };
         pc.Log.Clear();
@@ -324,7 +322,7 @@ public sealed class SnowflakeResetTests
 
     private static SnowflakeInstall PutsRight(FakePc pc, bool byTheInstaller = false)
     {
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: Now, random: _ => 1, inventory: pc, limits: pc, records: pc, home: () => false);
+        SnowflakeSetup setup = Proxy.SetUp(pc, inventory: pc, limits: pc, records: pc, home: () => false);
         SnowflakeUpdate update = new(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, Root, Service, Now, stop: pc, limits: pc, home: () => false);
         return new SnowflakeInstall(setup, update, pc, pc, pc, pc, pc, pc, Root, Service, pc, Now, () => false, byTheInstaller, pc, pc, home: () => false);
     }

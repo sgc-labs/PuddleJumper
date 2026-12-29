@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-using System.Text.Json;
+using static PuddleJumper.Core.Tests.Proxy;
 
 namespace PuddleJumper.Core.Tests;
 
@@ -32,9 +32,6 @@ public sealed class SnowflakeLifecycleWindowsTests
         using Microsoft.Win32.RegistryKey? key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control");
         return key?.GetValue("ContainerType") is not null;
     }
-
-    private static Dictionary<string, JsonElement> Args(params (string Key, object Value)[] values) =>
-        values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));
 
     private static Task<ElevatedResult> RunAsync(IElevatedOperation op, List<string> said, params (string Key, object Value)[] values) =>
         ElevatedRunner.RunAsync(op, new ElevatedRequest(op.Name, Args(values), Guid.NewGuid().ToString("D")), p => { said.Add(p.Say); return Task.CompletedTask; }, CancellationToken.None);
