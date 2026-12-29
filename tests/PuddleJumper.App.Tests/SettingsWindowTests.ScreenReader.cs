@@ -151,7 +151,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void PauseAndDividerShowOnlyWithBatteryAndKeepSavedValue() => Sta.Run(() =>
+    public void PauseShowsOnlyWithBatteryAndKeepSavedValue() => Sta.Run(() =>
     {
         using (BatteryPresence.Force(true))
         {
@@ -159,7 +159,7 @@ public sealed partial class SettingsWindowTests
             Looks.ShowOutOfSight(with);
             Assert.True(with.BatteryShown);
             Assert.True(with.APause.IsVisible);
-            Assert.True(with.APauseDivider.IsVisible);
+
             with.Close();
         }
         using (BatteryPresence.Force(false))
@@ -168,7 +168,7 @@ public sealed partial class SettingsWindowTests
             Looks.ShowOutOfSight(without);
             Assert.False(without.BatteryShown);
             Assert.False(without.APause.IsVisible);
-            Assert.False(without.APauseDivider.IsVisible);   // no empty row, and no line above nothing
+
             Assert.False(without.APause.IsTabStop && without.APause.IsVisible);
             Assert.Equal(true, without.APause.IsChecked);     // it still holds what is saved
             without.Close();

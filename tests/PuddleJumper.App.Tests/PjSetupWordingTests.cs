@@ -242,7 +242,7 @@ public sealed partial class PjSetupWordingTests
         Assert.Equal("In Settings, choose whether it opens at sign-in.", signIn.NotSaved);   // the name with "Set" and "in Settings" is over eight words
         foreach ((SetupChoice choice, string inSettings) in new[] { (versions, "Check for new versions"), (signIn, "Open Puddle Jumper when I sign in to Windows") })
         {
-            Assert.Contains("Content=\"" + inSettings + "\"", settings, StringComparison.Ordinal);
+            Assert.Contains("Text=\"" + inSettings + "\"", settings, StringComparison.Ordinal);
             Assert.True(choice.Line.Split(' ').Length <= 8, choice.Line);
         }
 
@@ -391,7 +391,7 @@ public sealed partial class PjSetupWordingTests
         Assert.Contains(PjSetup.SetupWording.What, W.Install.Facts);
         Assert.StartsWith(PjSetup.SetupWording.What, PuddleJumper.Core.SnowflakeSummary.FirstStartLine, StringComparison.Ordinal);
         Assert.StartsWith("They can see this PC's internet address.", PjSetup.SetupWording.NoFiles, StringComparison.Ordinal);
-        // whose Snowflake is and that the Tor Project did not make the app (DESIGN_SYSTEM.md section 11), as About's small print says it
+        // whose Snowflake is and that the Tor Project did not make the app (DESIGN_SYSTEM.md section 11), as About's legal lines say it
         string tor = W.Install.LearnMore.Single(s => s.Contains("Tor Project", StringComparison.Ordinal));
         foreach (string said in new[] { tor, AboutWindow.SnowflakeText })
         {

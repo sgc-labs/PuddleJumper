@@ -55,7 +55,7 @@ public sealed partial class WordBudgetTests
         Assert.True(Sta.Until(() => w.ACountryText.Visibility == Visibility.Visible), "the countries report was never shown");   // so the count is of the state that is meant
         FrameworkElement content = (FrameworkElement)w.Content;
         int shown = Words(content);
-        foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(g => g.Style == g.TryFindResource("Brand.Style.InfoGlyph"))) { glyph.IsChecked = true; }
+        foreach (ToggleButton glyph in Looks.Walk(w).OfType<InfoGlyphButton>()) { glyph.IsChecked = true; }
         w.UpdateLayout();
         int all = Words(content);
         w.Close();

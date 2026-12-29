@@ -33,6 +33,9 @@ public partial class AboutWindow : Window
 
     internal const string SnowflakeText = "Puddle Jumper uses Snowflake, from the Tor Project, but is not made or endorsed by the Tor Project.";
 
+    /// <summary>What the last legal paragraph says of Tor.</summary>
+    internal const string TorText = SnowflakeText + " Tor is a trademark of The\u00A0Tor\u00A0Project,\u00A0Inc.";   // "Inc." is never alone on a line
+
     /// <summary>Opened when LICENSE is not beside the program.</summary>
     internal const string LicenceOnline = "https://www.gnu.org/licenses/gpl-3.0.html";
 
@@ -106,7 +109,7 @@ public partial class AboutWindow : Window
         AutomationProperties.SetName(AWhat, Sentence);
         AReportAbout.Text = ReportLine;
         ALegal.Text = LegalText;
-        ASnowflake.Text = SnowflakeText;
+        ASnowflake.Text = TorText;
         AddAnswers(SafetyAnswers.All);
         ShowChanges(WhatsNew.Running);
         ScrollAccess.FitToScreen(this);

@@ -329,8 +329,8 @@ public sealed class WhatsNewTests
             Assert.Equal("Hide, version 0.9.2", AutomationProperties.GetName(w.AStrip.Line.Second));
             Assert.Equal("What's new", w.AStrip.Line.First.Content);
             Assert.Equal("What's new, version 0.9.2", AutomationProperties.GetName(w.AStrip.Line.First));
-            Assert.Same(w.FindResource("Brand.Style.Button.Link"), w.AStrip.Line.First.Style);   // it never leads: the window's button stays the main one
-            Assert.Same(w.FindResource("Brand.Style.Button.Link"), w.AStrip.Line.Second.Style);
+            Assert.Same(w.FindResource("Brand.Style.Button.Small"), w.AStrip.Line.First.Style);   // it never leads: the window's button stays the main one
+            Assert.Same(w.FindResource("Brand.Style.Button.Small"), w.AStrip.Line.Second.Style);
         }
         finally
         {
@@ -372,7 +372,7 @@ public sealed class WhatsNewTests
         try
         {
             PjAbout? shown = null;
-            w.ShowModal = window => { shown = (PjAbout)window; window.Close(); return true; };
+            using IDisposable shows = SecondWindow.UseShow(window => { shown = (PjAbout)window; window.Close(); return true; });
             w.Apply(Sharing, Now);
             Looks.ShowOutOfSight(w);   // About is owned by the main window, which must have been shown
             Assert.True(w.AStrip.Line.First.Focus());
@@ -487,19 +487,21 @@ public sealed class WhatsNewTests
         {
             w.ShowChanges(SampleEntry);
             Assert.Equal(Visibility.Visible, w.ANews.Visibility);
-            Assert.Equal("What's new", w.ANews.Header);
+            Assert.Equal("What's new", w.ANews.Content);
             Assert.Equal("What's new", AutomationProperties.GetName(w.ANews));
-            Assert.False(w.ANews.IsExpanded);   // closed: About's words on show stay few
+            Assert.False(w.ANews.IsChecked);   // closed: About's words on show stay few
             Assert.Equal(["It says what changed after an update.", "The VersionSeen value. See the decisions."], w.Changes);
             TextBlock line = w.ANewsLines.Children.OfType<TextBlock>().First();
             Assert.Same(w.FindResource("Brand.Style.Text.Secondary"), line.Style);
             Run[] runs = [.. line.Inlines.OfType<Run>()];
             Assert.Equal(["It says ", "what changed", " after an update."], runs.Select(r => r.Text));
             Assert.Equal([FontWeights.Normal, FontWeights.SemiBold, FontWeights.Normal], runs.Select(r => r.FontWeight));
-            // under "Is it safe for me?", above the licence
-            StackPanel body = (StackPanel)w.ANews.Parent;
-            Assert.True(body.Children.IndexOf(w.ASafe) < body.Children.IndexOf(w.ANews));
-            Assert.True(body.Children.IndexOf(w.ANews) < body.Children.IndexOf(w.ASmallPrint));
+            // beside "Is it safe for me?", above the legal lines
+            ButtonRow row = (ButtonRow)w.ANews.Parent;
+            Assert.Equal(new UIElement[] { w.ASafe, w.ANews }, row.Children.Cast<UIElement>());
+            StackPanel body = (StackPanel)row.Parent;
+            Assert.True(body.Children.IndexOf(row) < body.Children.IndexOf(w.ANewsPart));
+            Assert.True(body.Children.IndexOf(w.ANewsPart) < body.Children.IndexOf(w.ALegal));
 
             Assert.Equal("All changes", w.AAllChanges.Content);
             Assert.Equal("Opens the list of every change, in every version, in your browser.", AutomationProperties.GetHelpText(w.AAllChanges));
@@ -554,12 +556,11 @@ public sealed class WhatsNewTests
             w.MaxHeight = 720;
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
-            Assert.True(w.ANews.IsExpanded);
-            FrameworkElement header = (FrameworkElement)w.ANews.Template.FindName("AHeader", w.ANews);
-            Assert.Same(header, Looks.Focused(w));
+            Assert.True(w.ANews.IsChecked);
+            Assert.Same(w.ANews, Looks.Focused(w));
             Assert.True(w.AScroll.ScrollableHeight > 1, "nothing to scroll, so the test would not be about where it opens");
-            string? wrong = Looks.OpenedNotInView(w.AScroll, w.ANewsLines, w.ANews);
-            Assert.True(wrong is null, wrong);
+            Rect view = Looks.Viewport(w.AScroll), head = Looks.Placed(w.ANews, w.AScroll), lines = Looks.Placed(w.ANewsPart, w.AScroll);
+            Assert.True(head.Top >= view.Top - 0.5 && lines.Top + 24 <= view.Bottom + 0.5, $"the heading {head}, the lines {lines}, in view {view}");
         }
         finally
         {

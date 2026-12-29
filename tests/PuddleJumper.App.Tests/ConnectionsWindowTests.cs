@@ -156,12 +156,12 @@ public sealed class ConnectionsWindowTests
         ProxyStatus status = new() { HasShared = () => true };
         PjMain main = new(status);
         string? today = null;
-        main.ShowModal = w =>
+        using IDisposable shows = SecondWindow.UseShow(w =>
         {
             today = (string)((PjConnections)w).AToday.Content;
             w.Close();
             return null;
-        };
+        });
         _ = status.Observe(ConnectionsScenes.Full, DateTimeOffset.Now);
         Looks.ShowOutOfSight(main);
         main.ShowConnectionsFromTray();
@@ -197,7 +197,7 @@ public sealed class ConnectionsWindowTests
     {
         PjMain main = new() { CountsOn = true };
         List<PjConnections> opened = [];
-        main.ShowModal = w =>
+        using IDisposable shows = SecondWindow.UseShow(w =>
         {
             PjConnections c = Assert.IsType<PjConnections>(w);
             opened.Add(c);
@@ -210,11 +210,11 @@ public sealed class ConnectionsWindowTests
             Assert.Equal(Visibility.Visible, c.ANothing.Visibility);
             c.Close();
             return null;
-        };
+        });
         Looks.ShowOutOfSight(main);   // an owner has to have been shown
         main.Apply(ConnectionsScenes.Full, DateTimeOffset.Now);
         Press(main.AFigure);
-        Assert.Same(main, Assert.Single(opened).Owner ?? main);
+        Assert.Same(main, Assert.Single(opened).Owner);
         main.Apply(ConnectionsScenes.Full, DateTimeOffset.Now);   // closed: nothing is written to it any more
         Press(main.AFigure);
         Assert.Equal(2, opened.Count);   // and it can be opened again
@@ -226,13 +226,13 @@ public sealed class ConnectionsWindowTests
     {
         PjMain main = new();
         int opened = 0;
-        main.ShowModal = w =>
+        using IDisposable shows = SecondWindow.UseShow(w =>
         {
             opened++;
             main.ShowConnectionsFromTray();
             w.Close();
             return null;
-        };
+        });
         Looks.ShowOutOfSight(main);
         main.Apply(ConnectionsScenes.Full, DateTimeOffset.Now);
         main.ShowConnectionsFromTray();

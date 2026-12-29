@@ -27,7 +27,7 @@ public partial class MainWindow
     /// </summary>
     internal async Task OpenSettingsAsync()
     {
-        if (BringProgressForward() || _settingsOpen) { return; }
+        if (BringProgressForward() || SecondWindow.BringForward() || _settingsOpen) { return; }
         if (_acting) { Note(StillWorking); return; }   // it can change what Settings shows
         bool onScreen = IsVisible;
         if (!SettingsOffered(out bool unknown))
@@ -44,7 +44,7 @@ public partial class MainWindow
         }
         if (NewestView()?.Summary.SettingsAskFirst == true && !await OpenToThisAccountAsync()) { return; }
         // gone on to About or to the tray while it waited: nothing opens by itself
-        if (_settingsOpen || _about is not null || (onScreen && !IsVisible)) { return; }
+        if (_settingsOpen || SecondWindow.IsOpen || (onScreen && !IsVisible)) { return; }
         try
         {
             if (SettingsToShow() is not { } current)
@@ -153,8 +153,6 @@ public partial class MainWindow
 
     internal bool SettingsIsOpen => _settingsOpen;
 
-    private AboutWindow? _about;
-
     /// <summary>The settings in the proxy's file, or null.</summary>
     internal Func<SnowflakeSettings?> ReadSettings { get; set; } = () =>
     {
@@ -201,19 +199,16 @@ public partial class MainWindow
 
     internal Action<SnowflakeSettings, Func<Task<int?>>> ShowSettings { get; set; } = null!;
 
-    internal Func<Window, bool?> ShowModal { get; set; } = window =>
-    {
-        using (ModalOwner.Hold(window.Owner)) { return window.ShowDialog(); }
-    };
-
     internal Func<SnowflakeSettings, SettingsWindow> NewSettingsWindow { get; set; } = current => new SettingsWindow(current, null, SignInStart.Read(), ReleaseChoice.Read());
 
     private void ShowSettingsWindow(SnowflakeSettings current, Func<Task<int?>> speed)
     {
-        SettingsWindow window = MakeSettingsWindow(current, speed);
-        window.Owner = this;
-        window.Closed += (_, _) => _settingsOpen = false;
-        using (ModalOwner.Hold(this)) { _ = window.ShowDialog(); }
+        _ = SecondWindow.Show(() =>
+        {
+            SettingsWindow window = MakeSettingsWindow(current, speed);
+            window.Closed += (_, _) => _settingsOpen = false;
+            return window;
+        }, this);
     }
 
     internal SettingsWindow MakeSettingsWindow(SnowflakeSettings current, Func<Task<int?>> speed)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Windows;
+using System.Windows.Automation;
 using Sgc.TestSupport;
 
 namespace PuddleJumper.App.Tests;
@@ -16,8 +17,8 @@ public sealed partial class SettingsWindowTests
     {
         SettingsWindow w = Make(new Probe(), signIn: on);
         Assert.Equal(on, w.ASignIn.IsChecked == true);
-        Assert.Equal(Visibility.Visible, w.ASignInRow.Visibility);
-        Assert.Equal("Open Puddle Jumper when I sign in to Windows", w.ASignIn.Content);
+        Assert.Equal(Visibility.Visible, w.ASignIn.Visibility);
+        Assert.Equal("Open Puddle Jumper when I sign in to Windows", AutomationProperties.GetName(w.ASignIn));
         // on show whichever way it is set, and true whether sharing is on or off; the help text ends with the same words
         Assert.Equal("This does not change sharing.", w.ASignInNote.Text);
         Assert.Equal(Visibility.Visible, w.ASignInNote.Visibility);
@@ -30,7 +31,7 @@ public sealed partial class SettingsWindowTests
     public void ACopyThatIsNotTheInstalledOneHasNoSignInSwitch() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe(), signIn: null);
-        Assert.Equal(Visibility.Collapsed, w.ASignInRow.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ASignIn.Visibility);
         Assert.Equal(Visibility.Visible, w.AWindowCard.Visibility);   // the theme and "Keep on top" are for every copy
         w.ASignIn.IsChecked = true;   // cannot be reached, but even so it is no change
         Assert.False(w.HasUnsavedChanges);

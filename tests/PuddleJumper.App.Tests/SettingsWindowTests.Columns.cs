@@ -10,14 +10,11 @@ namespace PuddleJumper.App.Tests;
 
 public sealed partial class SettingsWindowTests
 {
-    private static double WordsOf(CheckBox toggle, SettingsWindow w) =>
-        InClient(Tree.Descendants<TextBlock>(toggle).Single(), w).Left;
-
     [Theory]
     [InlineData(100)]
     [InlineData(150)]
     [InlineData(225)]
-    public void EveryNoteStartsWhereItsSwitchsWordsStart(int percent) => Sta.Run(() =>
+    public void EveryNoteStartsWhereItsRowsWordsStart(int percent) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
@@ -25,25 +22,37 @@ public sealed partial class SettingsWindowTests
         Looks.ShowOutOfSight(w);
         foreach (ToggleButton glyph in Looks.Walk(w).OfType<InfoGlyphButton>()) { glyph.IsChecked = true; }
         w.UpdateLayout();
-        (CheckBox Switch, FrameworkElement[] Under)[] rows =
+        (TextBlock Words, FrameworkElement[] Under)[] rows =
         [
-            (w.ALimitPeople, [w.APeopleNote]),
-            (w.ALimitMonth, [w.AMonthNote, w.ADayLabel, w.ASpread]),
-            (w.ASpread, [w.ASpreadNote, w.ASpreadInfoNote]),
-            (w.ALimitSpeed, [w.ASpeedGuide, w.ASpeedNote]),
-            (w.AMetered, [w.AMeteredAbout]),
-            (w.AKeepLogs, [w.ALogsNote, w.ADeleteLogs]),
-            (w.ACheckReleases, [w.AReleasesNote]),
+            (w.APeopleWords, [w.APeopleNote, w.AMonthWords, w.ASpeedWords, w.AMeteredWords, w.ALogsWords, w.AReleasesWords]),
+            (w.AMonthWords, [w.AMonthNote]),
+            (w.ADayLabel, [w.ASpreadWords, w.ASpreadNote, w.ASpreadInfoNote]),
+            (w.ASpeedWords, [w.ASpeedGuide, w.ASpeedNote]),
+            (w.AMeteredWords, [w.AMeteredAbout]),
+            (w.ALogsWords, [w.ALogsNote, w.ADeleteLogsNote]),
+            (w.AReleasesWords, [w.AReleasesNote]),
         ];
-        foreach ((CheckBox toggle, FrameworkElement[] under) in rows)
+        foreach ((TextBlock words, FrameworkElement[] under) in rows)
         {
             foreach (FrameworkElement one in under)
             {
                 Assert.True(one.IsVisible, one.Name + " is not shown");
-                double words = WordsOf(toggle, w), left = InClient(one, w).Left;
-                Assert.True(Math.Abs(words - left) < 0.6, $"{one.Name} starts at {left}, its switch's words at {words}");
+                double at = InClient(words, w).Left, left = InClient(one, w).Left;
+                Assert.True(Math.Abs(at - left) < 0.6, $"{one.Name} starts at {left}, '{words.Text}' at {at}");
             }
         }
+        Assert.Equal(16, InClient(w.ADayLabel, w).Left - InClient(w.AMonthWords, w).Left, 0.6);   // what belongs to a switch stands further in
+        foreach ((TextBlock words, FrameworkElement glyph) in new (TextBlock, FrameworkElement)[]
+        {
+            (w.APeopleWords, w.APeopleInfo), (w.AMonthWords, w.AMonthInfo), (w.ASpreadWords, w.ASpreadInfo), (w.ASpeedWords, w.ASpeedInfo),
+            (w.AMeteredWords, w.AMeteredInfo), (w.ALogsWords, w.ALogsInfo), (w.AReleasesWords, w.AReleasesInfo),
+        })
+        {
+            Assert.True(Math.Abs(InClient(words, w).Right - InClient(glyph, w).Left) < 0.6, $"{glyph.Name} does not stand right after its words");
+        }
+        double right = InClient(w.ALimitPeople, w).Right;
+        Assert.All(new FrameworkElement[] { w.ALimitMonth, w.ASpread, w.ALimitSpeed, w.AMetered, w.AOnTop, w.AKeepLogs, w.ADeleteLogs, w.ACheckReleases },
+            e => Assert.True(Math.Abs(right - InClient(e, w).Right) < 0.6, $"{e.Name} ends at {InClient(e, w).Right}, the first switch at {right}"));
         w.Close();
     });
 
@@ -51,26 +60,26 @@ public sealed partial class SettingsWindowTests
     [InlineData(100)]
     [InlineData(150)]
     [InlineData(225)]
-    public void EveryWrongNumberIsSaidUnderItsBoxAndEndsAtItsRightEdge(int percent) => Sta.Run(() =>
+    public void EveryWrongNumberIsSaidUnderItsRowWhereItsWordsStart(int percent) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
         SettingsWindow w = SharingRead(Make(new Probe(), Now with { Capacity = 10, CapGB = 50 }));
         w.ALimitSpeed.IsChecked = true;
         Looks.ShowOutOfSight(w);
-        (TextBox Box, FrameworkElement Said, TextBlock Text)[] rows =
+        (TextBox Box, TextBlock Words, FrameworkElement Said, TextBlock Text)[] rows =
         [
-            (w.APeople, w.APeopleError, w.APeopleErrorText),
-            (w.AGB, w.AGBError, w.AGBErrorText),
-            (w.ADay, w.ADayError, w.ADayErrorText),
-            (w.ASpeed, w.ASpeedError, w.ASpeedErrorText),
+            (w.APeople, w.APeopleWords, w.APeopleError, w.APeopleErrorText),
+            (w.AGB, w.AMonthWords, w.AGBError, w.AGBErrorText),
+            (w.ADay, w.ADayLabel, w.ADayError, w.ADayErrorText),
+            (w.ASpeed, w.ASpeedWords, w.ASpeedError, w.ASpeedErrorText),
         ];
-        foreach ((TextBox box, _, _) in rows) { box.Text = "x"; }
+        foreach ((TextBox box, _, _, _) in rows) { box.Text = "x"; }
         w.UpdateLayout();
-        foreach ((TextBox box, FrameworkElement said, TextBlock text) in rows)
+        foreach ((TextBox box, TextBlock words, FrameworkElement said, TextBlock text) in rows)
         {
             Rect at = InClient(said, w), over = InClient(box, w);
-            Assert.True(Math.Abs(at.Right - over.Right) < 0.6, $"{said.Name} ends at {at.Right}, its box at {over.Right}");
+            Assert.True(Math.Abs(at.Left - InClient(words, w).Left) < 0.6, $"{said.Name} starts at {at.Left}, its words at {InClient(words, w).Left}");
             Assert.True(at.Top >= over.Bottom - 0.5 && at.Top - over.Bottom <= 12,
                 $"{said.Name} ({at}) is not right under its box ({over})");
             Assert.True(text.ActualHeight < text.LineHeight * 1.5, $"{said.Name} at {percent}% takes more than a line: '{text.Text}'");

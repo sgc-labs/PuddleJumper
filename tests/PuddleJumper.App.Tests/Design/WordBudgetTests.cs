@@ -51,7 +51,7 @@ public sealed partial class WordBudgetTests
     private static void Open(DependencyObject node)
     {
         if (node is Expander e) { e.IsExpanded = true; }
-        if (node is ToggleButton { Style: not null } t && t.Style == t.TryFindResource("Brand.Style.InfoGlyph")) { t.IsChecked = true; }
+        if (node is InfoGlyphButton t) { t.IsChecked = true; }
         foreach (object child in LogicalTreeHelper.GetChildren(node)) { if (child is DependencyObject d) { Open(d); } }
     }
 

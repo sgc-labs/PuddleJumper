@@ -17,7 +17,7 @@ public sealed partial class SettingsWindowTests
     {
         SettingsWindow w = Make(new Probe(), checkReleases: on);
         Assert.Equal(on, w.ACheckReleases.IsChecked == true);
-        Assert.Equal("Check for new versions", w.ACheckReleases.Content);
+        Assert.Equal("Check for new versions", AutomationProperties.GetName(w.ACheckReleases));
         Assert.Equal(Visibility.Visible, w.ACheckReleases.Visibility);
         Assert.Equal(SettingsWindow.ReleasesNoteText, w.AReleasesNote.Text);
         Assert.Equal("About checking for new versions", AutomationProperties.GetName(w.AReleasesInfo));

@@ -5,8 +5,8 @@
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
         Title="Puddle Jumper connections" Width="420" SizeToContent="Height" MinHeight="200" MaxHeight="662"
         Style="{DynamicResource Brand.Style.Window}"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:TextScale.Column="True"
-        shell:Placement.Remembers="connections" shell:WindowSnap.Snaps="True"
+        ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:TextScale.Column="True"
+        shell:WindowSnap.Snaps="True"
         FocusManager.FocusedElement="{Binding ElementName=AClose}">
     <!-- Connections (docs\design\puddle-jumper-design.md section 11.3). Its numbers stay up to date while it is open. It is as tall as what
          it holds, up to what fits the smallest screen; then the page scrolls. Close stays in view, and Enter and Esc both press it. Styles

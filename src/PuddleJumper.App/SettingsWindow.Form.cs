@@ -49,6 +49,17 @@ public partial class SettingsWindow
         _ = ShowFieldErrors();   // a switch takes its box's problem with it, or brings one
     }
 
+    private void GiveWordsTheirSwitches()
+    {
+        SwitchWords.SetOf(APeopleWords, ALimitPeople);
+        SwitchWords.SetOf(AMonthWords, ALimitMonth);
+        SwitchWords.SetOf(ASpreadWords, ASpread);
+        SwitchWords.SetOf(ASpeedWords, ALimitSpeed);
+        SwitchWords.SetOf(AMeteredWords, AMetered);
+        SwitchWords.SetOf(ALogsWords, AKeepLogs);
+        SwitchWords.SetOf(AReleasesWords, ACheckReleases);
+    }
+
     /// <summary>A box's label and unit are greyed whenever the box is, also while another window holds this one.</summary>
     private void GreyWordsWithTheirBoxes()
     {
@@ -61,17 +72,6 @@ public partial class SettingsWindow
             void Ink() => words.SetResourceReference(TextBlock.ForegroundProperty, box.IsEnabled ? ink : "Brand.TextDisabled");
             Ink();
             box.IsEnabledChanged += (_, _) => Ink();
-        }
-    }
-
-    /// <summary>An opened note is announced: a screen reader is not looking where it appears.</summary>
-    private static void ShowNote(UIElement note, bool open)
-    {
-        note.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        if (!open) { return; }
-        foreach (TextBlock sentence in note is TextBlock own ? [own] : note is Panel panel ? panel.Children.OfType<TextBlock>().Where(t => t.Visibility == Visibility.Visible) : [])
-        {
-            LiveRegion.Announce(sentence);
         }
     }
 

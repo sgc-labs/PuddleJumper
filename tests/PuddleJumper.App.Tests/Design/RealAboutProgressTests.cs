@@ -35,51 +35,15 @@ public sealed class RealAboutProgressTests
     // ---- About ----
 
     [Fact]
-    public void AboutStaysInBudgetWithSmallPrintClosed() => Sta.Run(() =>
+    public void AboutStaysInBudgetWithItsPartsClosed() => Sta.Run(() =>
     {
         AboutWindow w = About();
         w.ShowChanges(WhatsNewTests.SampleEntry);   // a version that only fixes things has none, and two words fewer
-        int shown = Shown(w);
-        Assert.True(shown <= 45, $"{shown} words on show in the real About window, budget 45");   // "Report a problem" is 3 of them (#308), the closed "What's new" is 2 of them (#266)
-        Assert.True(shown >= 44, $"{shown} words is more than one under the budget of 45: set the budget to the true number");
-        Assert.False(w.ANews.IsExpanded || w.ANewsLines.IsVisible);           // there, and closed too
-        Assert.False(w.ASmallPrint.IsExpanded);                               // closed until a person opens it
-        Assert.False(w.ALegal.IsVisible || w.ASnowflake.IsVisible || w.ANotAffiliated.IsVisible);
-        w.ASmallPrint.IsExpanded = true;
-        w.UpdateLayout();
-        int all = WordBudgetTests.Words((FrameworkElement)w.Content);
-        Assert.InRange(all - shown, 50, 170);                                  // the small print is all still there (with what Snowflake is), and not an essay
-        Assert.True(w.ALegal.IsVisible && w.ASnowflake.IsVisible && w.ANotAffiliated.IsVisible);
-        w.Close();
-    });
-
-    [Fact]
-    public void RealAboutTextButtonsAndSmallPrintMatchTheMockUp() => Sta.Run(() =>
-    {
-        AboutWindow w = About();
-        AboutMock mock = new();
-        Assert.Equal(mock.AWhat.Text, w.AWhat.Text);
-        foreach ((Button real, Button drawn) in new[] { (w.ALicence, mock.ALicence), (w.ASource, mock.ASource), (w.ANotices, mock.ANotices), (w.AReport, mock.AReport), (w.AReportProblem, mock.AReportProblem), (w.ACheckNew, mock.ACheckNew), (w.AClose, mock.AClose) })
-        {
-            Assert.Equal(drawn.Content, real.Content);
-            Assert.Equal(System.Windows.Automation.AutomationProperties.GetName(drawn), System.Windows.Automation.AutomationProperties.GetName(real));
-            Assert.Equal(System.Windows.Automation.AutomationProperties.GetHelpText(drawn), System.Windows.Automation.AutomationProperties.GetHelpText(real));
-        }
-        Assert.Equal(mock.ASmallPrint.Header, w.ASmallPrint.Header);
-        Assert.Equal("Licence and legal", w.ASmallPrint.Header);
-        // the three paragraphs of the mock-up's small print, word for word, in the real window's
-        string[] drawnPrint = [.. ((StackPanel)mock.ASmallPrint.Content).Children.OfType<TextBlock>().Select(t => t.Text)];
-        string[] realPrint = [w.ALegal.Text, w.ASnowflake.Text, w.ANotAffiliated.Text];
-        Assert.Equal(AboutWindow.LegalText, drawnPrint[0]);
-        Assert.Equal(AboutWindow.SnowflakeText, drawnPrint[1]);
-        Assert.Equal(drawnPrint, realPrint);
-        // and the answers behind "Is it safe for me?", with the legal FAQ's button in the same place
-        Assert.Equal(mock.ASafe.Header, w.ASafe.Header);
-        Assert.Equal("Is it safe for me?", w.ASafe.Header);
-        Assert.Equal(w.Answers, mock.AAnswers.Children.OfType<TextBlock>().Select(t => t.Text).Chunk(2).Select(pair => string.Join(' ', pair)));
-        Assert.Equal(mock.AAnswers.Children.IndexOf(mock.ALegalFaq), w.AAnswers.Children.IndexOf(w.ALegalFaq));
-        Assert.Equal(mock.ALegalFaq.Content, w.ALegalFaq.Content);
-        Assert.Equal(System.Windows.Automation.AutomationProperties.GetHelpText(mock.ALegalFaq), System.Windows.Automation.AutomationProperties.GetHelpText(w.ALegalFaq));
+        int shown = Shown(w), legal = new[] { w.ALegal, w.ASnowflake }.Sum(t => WordBudgetTests.Words(t));
+        Assert.True(w.ALegal.IsVisible && w.ASnowflake.IsVisible);   // nothing legal is behind anything
+        Assert.InRange(legal, 50, 170);
+        Assert.InRange(shown - legal, 46, 48);
+        Assert.False(w.ANewsPart.IsVisible || w.AAnswers.IsVisible);
         w.Close();
     });
 
@@ -347,19 +311,17 @@ public sealed class RealAboutProgressTests
     [MemberData(nameof(Modes))]
     public void TheRealAboutWindowDrawsClosedAndOpen(BrandMode mode) => Sta.Run(() =>
     {
-        Assert.True(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, whole: true).PixelHeight > Shot(mode, About, whole: true).PixelHeight, "opening the small print makes room for it");
-        Assert.True(Shot(mode, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, whole: true).PixelHeight > Shot(mode, About, whole: true).PixelHeight, "opening the answers makes room for them");
+        Assert.True(Shot(mode, About, w => ((AboutWindow)w).ASafe.IsChecked = true, whole: true).PixelHeight > Shot(mode, About, whole: true).PixelHeight, "opening the answers makes room for them");
         Scenes.Sheet(mode, "real-about", s =>
         [
             Scenes.Cell(Shot(mode, About, scale: s)),
-            Scenes.Cell(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s)),
-            Scenes.Cell(Shot(mode, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s)),   // the answers, #89
+            Scenes.Cell(Shot(mode, About, w => ((AboutWindow)w).ASafe.IsChecked = true, s)),   // the answers, #89
         ]);
         // the same windows scrolled to their end: what a laptop screen hides below the fold
         Scenes.Sheet(mode, "real-about-bottom", s => AboutBottoms(mode, s));
     });
 
-    /// <summary>About, closed, with its small print open and with its answers open, at the biggest text size (225%): the window with the most words to read.</summary>
+    /// <summary>About, closed and with its answers open, at the biggest text size (225%): the window with the most words to read.</summary>
     [Fact]
     public void TheRealAboutWindowDrawsAtTheBiggestText() => Sta.Run(() =>
     {
@@ -367,16 +329,15 @@ public sealed class RealAboutProgressTests
         Scenes.Sheet(BrandMode.Light, "real-about-225", s =>
         [
             Scenes.Cell(Shot(BrandMode.Light, About, scale: s)),
-            Scenes.Cell(Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s)),
-            Scenes.Cell(Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s)),
+            Scenes.Cell(Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASafe.IsChecked = true, s)),
         ], width: 3600);
         Scenes.Sheet(BrandMode.Light, "real-about-225-bottom", s => AboutBottoms(BrandMode.Light, s), width: 3600);
     });
 
-    /// <summary>The About window closed, with the small print open and with the answers open, each scrolled to its end: the cells that scroll at this scale.</summary>
+    /// <summary>The About window closed and with the answers open, each scrolled to its end: the cells that scroll at this scale.</summary>
     private static IEnumerable<Border> AboutBottoms(BrandMode mode, double scale)
     {
-        Action<Window>?[] opens = [null, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, w => ((AboutWindow)w).ASafe.IsExpanded = true];
+        Action<Window>?[] opens = [null, w => ((AboutWindow)w).ASafe.IsChecked = true];
         foreach (Action<Window>? open in opens)
         {
             if (ShotBottom(mode, About, open, scale) is { } shot) { yield return Scenes.Cell(shot); }
@@ -413,7 +374,6 @@ public sealed class RealAboutProgressTests
             Scenes.Cell(Shot(mode, Working, scale: s)),
             Scenes.Cell(Shot(mode, Done, scale: s)),
             Scenes.Cell(Shot(mode, () => Failed(), scale: s)),
-            Scenes.Cell(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s)),
         ]);
     });
 

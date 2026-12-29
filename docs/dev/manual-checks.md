@@ -36,7 +36,6 @@ On a Windows account that has never started or stopped sharing (`StartedSharing`
 | Open About | The keyboard is on Close. Enter or Esc closes it |
 | Tab round | Every button is named by its label |
 | Open "Is it safe for me?" | Seven answers, each heard whole with its question first. "Open the legal FAQ" follows the one about the law. Close stays on the screen |
-| Open "Licence and legal" | The three links, then the notice. It is read, and Close stays on the screen |
 | The logo | Heard once |
 
 ## 4. Text size and colours

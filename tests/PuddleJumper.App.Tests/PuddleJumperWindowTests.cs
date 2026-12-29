@@ -1188,7 +1188,7 @@ public sealed class PuddleJumperWindowTests
         }
         if (meanwhile == "about")
         {
-            w.ShowModal = _ => { Answer(); return true; };   // About is open from here until this returns
+            using IDisposable shows = SecondWindow.UseShow(_ => { Answer(); return true; });   // About is open from here until this returns
             w.ShowAbout();
         }
         else
@@ -1220,13 +1220,13 @@ public sealed class PuddleJumperWindowTests
         var w = OffScreen(new PjWindow());
         w.Show();
         List<Window> shown = [];
-        w.ShowModal = about =>
+        using IDisposable shows = SecondWindow.UseShow(about =>
         {
             shown.Add(about);
             if (shown.Count == 1) { w.ShowAbout(); }   // the tray's About chosen while the About window is open
             about.Close();
             return true;
-        };
+        });
         w.ShowAbout();
         Assert.Single(shown);                          // the second brought the first forward
         w.ShowAbout();                                 // closed: a new one opens

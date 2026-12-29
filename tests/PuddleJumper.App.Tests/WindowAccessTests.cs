@@ -95,7 +95,7 @@ public sealed partial class WindowAccessTests
                 // the name a person hears contains the words they can see on it (a voice-control user says what they read)
                 if (c is ContentControl { Content: string shown })
                 {
-                    Assert.Contains(shown.TrimEnd('…'), name, StringComparison.OrdinalIgnoreCase);
+                    Assert.Contains(shown.TrimEnd('…', '?'), name, StringComparison.OrdinalIgnoreCase);
                 }
             }
             // two controls never share a name
@@ -143,7 +143,7 @@ public sealed partial class WindowAccessTests
         Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(name));
         Assert.Equal("About Puddle Jumper", about.Title);
         PjSettings settings = Settings();
-        Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(Looks.Walk(settings).OfType<TextBlock>().First(t => t.Text == "Settings")));
+        Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(Looks.Walk(settings).OfType<TextBlock>().First(t => t.Text == "Limits")));
         Assert.Equal("Puddle Jumper settings", settings.Title);
         Assert.Equal("Puddle Jumper", new PjMain().Title);
         Assert.Equal("Puddle Jumper connections", new PuddleJumper.App.ConnectionsWindow().Title);

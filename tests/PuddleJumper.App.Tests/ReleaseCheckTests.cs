@@ -415,14 +415,19 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
-    public void TheUpdateButtonSitsUnderTheVersion() => Sta.Run(() =>
+    public void TheUpdateButtonSitsBesideTheVersion() => Sta.Run(() =>
     {
-        // the two versions are read together: version, then what gets the newer one, in the banner, and under the buttons what came of a press
+        // the two versions are read together: version, then what gets the newer one, on one line of the band, and under it what came of a press
         using UpdateStandIn update = PjUpdates.StandIn();
         PjAbout w = About(update);
-        StackPanel actions = Assert.IsType<StackPanel>(w.AVersion.Parent);
-        UIElement[] inOrder = [w.AVersion, w.ACheckNew, w.AGetNew, w.AOpenPage, w.AOpenNew, w.ANewRow, w.ACancel];
-        Assert.Equal(inOrder, actions.Children.Cast<UIElement>());
+        UIElement[] line = [w.AVersion, w.ACheckNew, w.AGetNew, w.AOpenNew], under = [w.AVersionRow, w.ANewRow, w.AOpenPage, w.ACancel];
+        Assert.Equal(line, w.AVersionRow.Children.Cast<UIElement>());
+        Assert.Equal(under, Assert.IsType<StackPanel>(w.AVersionRow.Parent).Children.Cast<UIElement>());
+        Looks.ShowOutOfSight(w);
+        Rect version = Looks.Placed(w.AVersion, w.AScroll), press = Looks.Placed(w.ACheckNew, w.AScroll);
+        Assert.True(version.Right < press.Left && version.Top > press.Top && version.Bottom < press.Bottom, $"{version} and {press}: not one line");
+        Assert.Same(w.FindResource("Brand.Style.Button.Link"), w.AOpenPage.Style);   // it opens the browser
+        Assert.Equal(Sgc.Shell.Design.LinkSignKind.OpensOutside, Sgc.Shell.Design.LinkSign.GetKind(w.AOpenPage));
         w.Close();
     });
 
