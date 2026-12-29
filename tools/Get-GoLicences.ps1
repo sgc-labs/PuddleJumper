@@ -1,30 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
-# Get-GoLicences.ps1  -  the licences of everything inside a Go program: the Go part of
-# THIRD-PARTY-NOTICES.md, or a plain-text notices file to ship beside the program. Read-only: it
-# reads the Go program, the module cache, the Go folder and the source folder, changes nothing but
-# the -OutFile it is given, and needs no administrator rights and no Go toolchain.
-#
-# The list of modules is the one the Go linker wrote into the program itself (its build
-# information, as "go version -m" shows it), so it names exactly the modules inside the .exe, not
-# everything go.mod mentions. Each module's licence file is read from the cache, its licence is
-# recognised from its text, and every distinct text is printed in full, once. A licence file in a
-# folder below a module's top folder covers that folder's code: it gets a row of its own when its
-# text differs and the folder's package is named inside the program, and the rest are listed as
-# left out, so nothing is dropped without a word.
+# Writes the licences of every module inside a built Go program: the Go part of THIRD-PARTY-NOTICES.md, or a plain-text
+# file to ship beside the program. The modules are read from the program itself, not from go.mod, which names more.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\Get-GoLicences.ps1 `
 #       -Binary <program.exe> -ModuleCache <GOPATH\pkg\mod> -GoRoot <go> (-MainSource <src> | -OwnMain) `
 #       [-Format Markdown | Text] [-NoticesPath THIRD-PARTY-NOTICES.md] [-OutFile <file>]
 #
-# -MainSource lists the main module from its source folder (a program built from someone else's
-# source); -OwnMain says the main module is this project's own code, under this project's licence,
-# so it is not a third-party part. One of the two is required, as is -GoRoot: Go's own licence goes
-# with every Go program.
+# -MainSource  the source folder of a program that is someone else's
+# -OwnMain     the program is this project's own code, so it is not listed
+# -NoticesPath gives back that whole file with only the part between the go-licences markers replaced (Markdown only)
 #
-# Without -OutFile it writes the text to the pipeline. With -NoticesPath (Markdown only) the whole
-# notices file comes back with only the part between the go-licences markers replaced. If any
-# licence is missing or not recognised it says which, writes nothing, and exits 1.
+# A licence in a folder below a module is listed when its text differs and the program holds that folder's package; the
+# others are named as left out. If a licence is missing or not recognised it says which, writes nothing, and exits 1.
 param(
     [string]$Binary,
     [string]$ModuleCache,
