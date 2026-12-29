@@ -24,7 +24,8 @@
 #          on the diagonal. At 16 that stout outline reads as a pin at real size, so the same ship is drawn slimmer: a
 #          two-pixel nose, a two-by-two canopy, long wings swept back from behind it and standing clear of the tail, one
 #          slate pixel on each leading edge, and the glow in the notch between the wings; it sits three pixels in from
-#          the right edge, so the .ico tile's rim stays whole. Each is mirror-symmetric about the diagonal. Every pixel
+#          the right edge, so the .ico tile's rim stays whole. At 32 (200%) the body is seven wide with a seven pixel
+#          canopy, and the glow is three pixels. Each is mirror-symmetric about the diagonal. Every pixel
 #          of the craft touches another along an edge (Test-Joins below), and Test-Gap below prints the empty space
 #          between the craft and the ring. Test-Cut prints every pixel the health badge's disc would cover: none, or a
 #          drawing is wrong (the app's test holds the same line).
@@ -100,6 +101,40 @@ $tray = @{
 |.....BBUUUB.............|
 |......BBBB..............|
 |........................|
+'@
+32 = Read-Map @'
+|................................|
+|................................|
+|........................WWW.....|
+|......................WWWWW.....|
+|.....................WWWWWW.....|
+|....................WWCCWW......|
+|..............LLLLWWWCCCWW......|
+|..............WWWWWWWCCWW.......|
+|................WWWWWWWW........|
+|.................WWWWWW.........|
+|................WWWWWWW.........|
+|...............WWWWWWWL.........|
+|...............EWWW.WWL.........|
+|...............EEW...WL.........|
+|.....................WL.........|
+|................................|
+|................................|
+|.BBBB...........................|
+|BBBBBBB.........................|
+|BBUUUBBB........................|
+|BBUUUUBBB.......................|
+|BBUUUUUBBB......................|
+|.BBUUUUUBBB.....................|
+|.BBBUUUUUBBB....................|
+|..BBBUUUUUBBB...................|
+|...BBBUUUUUBB...................|
+|....BBBUUUUUBB..................|
+|.....BBBUUUUBB..................|
+|......BBBUUUBB..................|
+|.......BBBBBBB..................|
+|.........BBBB...................|
+|................................|
 '@
 }
 # ---- .ico drawings (on the tile) ----
@@ -187,13 +222,48 @@ $mono = @{
 |.....###................|
 |........................|
 '@
+32 = Read-Map @'
+|................................|
+|................................|
+|........................###.....|
+|......................#####.....|
+|.....................######.....|
+|....................##..##......|
+|..............#######...##......|
+|..............#######..##.......|
+|................########........|
+|.................######.........|
+|................#######.........|
+|...............########.........|
+|................###.###.........|
+|.................#...##.........|
+|.....................##.........|
+|................................|
+|................................|
+|................................|
+|................................|
+|####............................|
+|#..##...........................|
+|#...##..........................|
+|##...##.........................|
+|.##...##........................|
+|..##...##.......................|
+|...##...##......................|
+|....##...##.....................|
+|.....##...#.....................|
+|......##..#.....................|
+|.......####.....................|
+|................................|
+|................................|
+'@
 }
 
-foreach ($n in 16, 20, 24) {
+foreach ($n in 16, 20, 24, 32) {
     $g = $tray[$n]
     Save $g (Join-Path $src "map-$n.txt")
     Save (Swap $g @{ W = 'D'; C = 'B' }) (Join-Path $src "map-$n-light.txt")
     Save $mono[$n] (Join-Path $src "map-mono-$n.txt")
+    if ($n -eq 32) { Test-Cut $g 'map-32'; Test-Gap $g 'map-32'; Test-Joins $g 'map-32'; Test-Joins $mono[32] 'map-mono-32'; Test-MonoGap $mono[32] 'map-mono-32'; continue }   # its .ico entry is drawn below
     $t = $tileArt[$n]; $tg = Swap (Move-Onto $g 'K' $t.dx $t.dy $t.lo $t.hi) @{ U = 'N' }
     Cut $tg $t.cut; foreach ($s in $t.stars) { $tg[$s[1]][$s[0]] = [char]$s[2] }
     Save $tg (Join-Path $src "map-$n-tile.txt")

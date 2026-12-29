@@ -84,12 +84,12 @@ public sealed class PuddleJumperTrayIconTests
     [InlineData(32, true)]
     public void TheMarkIsThePixelMapWithNoBlur(int size, bool light) => Sta.Run(() =>
     {
-        // The mark is the hand-drawn pixel map, pixel for pixel (doubled for 32): each pixel is the palette's colour or nothing, never
+        // The mark is the hand-drawn pixel map, pixel for pixel (doubled for 48): each pixel is the palette's colour or nothing, never
         // a mix, which is what Windows shrinking a 32 pixel picture to 16 would make of it.
         TrayMarkLook look = light ? PjTray.Marks.Light : PjTray.Marks.Dark;
         TrayPixelMap map = look.MapFor(size);
         int step = size / map.Size;
-        Assert.Equal(size, step * map.Size);   // 16, 20 and 24 are themselves; 32 is the 16 doubled
+        Assert.Equal(size, step * map.Size);   // each has a map of its own
         Color[] pixels = Pixels(PjTray.Render(SummaryLevel.Good, Look(size, light)));
         int checkedPixels = 0;
         for (int y = 0; y < size; y++)
@@ -262,7 +262,7 @@ public sealed class PuddleJumperTrayIconTests
         string[] suffixes = ["", "-light", string.Empty];
         for (int k = 0; k < looks.Length; k++)
         {
-            foreach (int size in Sizes[..3])
+            foreach (int size in Sizes)
             {
                 string file = Repo.File($"assets/logo-pj/src/{looks[k].Prefix}{size}{suffixes[k]}.txt");
                 TrayPixelMap fromFolder = TrayPixelMap.Parse(File.ReadAllText(file));
@@ -297,11 +297,11 @@ public sealed class PuddleJumperTrayIconTests
     });
 
     [Theory]
-    [InlineData(32)]
     [InlineData(48)]
+    [InlineData(64)]
     public void DoubledAndTripledMapsStayPaletteColours(int size) => Sta.Run(() =>
     {
-        // 32 and 48 (200%, 300%): each map pixel becomes a hard square, with no blur
+        // 48 and 64 (300%, 400%): each map pixel becomes a hard square, with no blur
         TrayMarkLook look = PjTray.Marks.Dark;
         Color[] pixels = Pixels(PjTray.Render(SummaryLevel.Good, Look(size)));
         HashSet<Color> allowed = [Color.FromArgb(0, 0, 0, 0), .. "BUWLCE".Select(c => Expected(look, c)), Colors.White, PjTray.DotColour(SummaryLevel.Good)];
@@ -316,13 +316,13 @@ public sealed class PuddleJumperTrayIconTests
     });
 
     [Theory]
-    [InlineData(28)]
-    [InlineData(36)]
-    public void BetweenTheMapsTheMarkKeepsAllItsInkAndNoMore(int size) => Sta.Run(() =>
+    [InlineData(28, 24)]
+    [InlineData(36, 32)]
+    public void BetweenTheMapsTheMarkKeepsAllItsInkAndNoMore(int size, int mapSize) => Sta.Run(() =>
     {
-        // 28 and 36 (175%, 225%) are no multiple of a map: each pixel takes its share of the 24 map's pixels, so the mark has the
-        // same ink for its size as at 24, where nearest-neighbour doubled some columns and not others
-        Assert.Equal(24, PjTray.Marks.Dark.MapFor(size).Size);
+        // 28 and 36 (175%, 225%) are no multiple of a map: each pixel takes its share of the nearest map's pixels, so the mark has the
+        // same ink for its size as there, where nearest-neighbour doubled some columns and not others
+        Assert.Equal(mapSize, PjTray.Marks.Dark.MapFor(size).Size);
         double Ink(int at)
         {
             Color[] pixels = Pixels(PjTray.Render(SummaryLevel.Good, Look(at)));
@@ -337,18 +337,19 @@ public sealed class PuddleJumperTrayIconTests
             }
             return sum / at / at;
         }
-        double want = Ink(24), got = Ink(size);
-        Assert.True(Math.Abs(got - want) < 0.03 * want, $"{size} px: {got:0.0000} of each pixel inked, against {want:0.0000} at 24");
+        double want = Ink(mapSize), got = Ink(size);
+        Assert.True(Math.Abs(got - want) < 0.03 * want, $"{size} px: {got:0.0000} of each pixel inked, against {want:0.0000} at {mapSize}");
     });
 
     [Theory]
     [InlineData(16, 16)]
     [InlineData(20, 20)]
     [InlineData(24, 24)]
-    [InlineData(32, 16)]
+    [InlineData(32, 32)]
     [InlineData(40, 20)]
     [InlineData(48, 24)]
-    [InlineData(64, 16)]
+    [InlineData(64, 32)]
+    [InlineData(36, 32)]
     [InlineData(18, 16)]
     [InlineData(22, 20)]
     [InlineData(28, 24)]
@@ -600,6 +601,108 @@ public sealed class PuddleJumperTrayIconTests
             ".....###................",
             "........................"
         ],
+        ["map-32"] = [
+            "................................",
+            "................................",
+            "........................WWW.....",
+            "......................WWWWW.....",
+            ".....................WWWWWW.....",
+            "....................WWCCWW......",
+            "..............LLLLWWWCCCWW......",
+            "..............WWWWWWWCCWW.......",
+            "................WWWWWWWW........",
+            ".................WWWWWW.........",
+            "................WWWWWWW.........",
+            "...............WWWWWWWL.........",
+            "...............EWWW.WWL.........",
+            "...............EEW...WL.........",
+            ".....................WL.........",
+            "................................",
+            "................................",
+            ".BBBB...........................",
+            "BBBBBBB.........................",
+            "BBUUUBBB........................",
+            "BBUUUUBBB.......................",
+            "BBUUUUUBBB......................",
+            ".BBUUUUUBBB.....................",
+            ".BBBUUUUUBBB....................",
+            "..BBBUUUUUBBB...................",
+            "...BBBUUUUUBB...................",
+            "....BBBUUUUUBB..................",
+            ".....BBBUUUUBB..................",
+            "......BBBUUUBB..................",
+            ".......BBBBBBB..................",
+            ".........BBBB...................",
+            "................................"
+        ],
+        ["map-32-light"] = [
+            "................................",
+            "................................",
+            "........................DDD.....",
+            "......................DDDDD.....",
+            ".....................DDDDDD.....",
+            "....................DDBBDD......",
+            "..............LLLLDDDBBBDD......",
+            "..............DDDDDDDBBDD.......",
+            "................DDDDDDDD........",
+            ".................DDDDDD.........",
+            "................DDDDDDD.........",
+            "...............DDDDDDDL.........",
+            "...............EDDD.DDL.........",
+            "...............EED...DL.........",
+            ".....................DL.........",
+            "................................",
+            "................................",
+            ".BBBB...........................",
+            "BBBBBBB.........................",
+            "BBUUUBBB........................",
+            "BBUUUUBBB.......................",
+            "BBUUUUUBBB......................",
+            ".BBUUUUUBBB.....................",
+            ".BBBUUUUUBBB....................",
+            "..BBBUUUUUBBB...................",
+            "...BBBUUUUUBB...................",
+            "....BBBUUUUUBB..................",
+            ".....BBBUUUUBB..................",
+            "......BBBUUUBB..................",
+            ".......BBBBBBB..................",
+            ".........BBBB...................",
+            "................................"
+        ],
+        ["map-mono-32"] = [
+            "................................",
+            "................................",
+            "........................###.....",
+            "......................#####.....",
+            ".....................######.....",
+            "....................##..##......",
+            "..............#######...##......",
+            "..............#######..##.......",
+            "................########........",
+            ".................######.........",
+            "................#######.........",
+            "...............########.........",
+            "................###.###.........",
+            ".................#...##.........",
+            ".....................##.........",
+            "................................",
+            "................................",
+            "................................",
+            "................................",
+            "####............................",
+            "#..##...........................",
+            "#...##..........................",
+            "##...##.........................",
+            ".##...##........................",
+            "..##...##.......................",
+            "...##...##......................",
+            "....##...##.....................",
+            ".....##...#.....................",
+            "......##..#.....................",
+            ".......####.....................",
+            "................................",
+            "................................"
+        ],
     };
 
     private static char[][] Rows(string[] rows) => [.. rows.Select(r => r.ToCharArray())];
@@ -665,12 +768,15 @@ public sealed class PuddleJumperTrayIconTests
     [InlineData("map-16")]
     [InlineData("map-20")]
     [InlineData("map-24")]
+    [InlineData("map-32")]
     [InlineData("map-16-light")]
     [InlineData("map-20-light")]
     [InlineData("map-24-light")]
+    [InlineData("map-32-light")]
     [InlineData("map-mono-16")]
     [InlineData("map-mono-20")]
     [InlineData("map-mono-24")]
+    [InlineData("map-mono-32")]
     public void SmallMapsInFolderAndProgramMatchTheRedrawnRows(string name)
     {
         string[] want = RedrawnMaps[name];
@@ -708,7 +814,8 @@ public sealed class PuddleJumperTrayIconTests
             char[][] g = Rows(rows);
             Assert.Empty(Where(g, c => c is 'P' or 'O'));
             List<(int X, int Y)> glow = Where(g, c => c == 'E');
-            Assert.True(glow.Count == 1, $"{name}: one engine glow pixel, not {glow.Count}");
+            int pixels = name.Contains("32", StringComparison.Ordinal) ? 3 : 1;
+            Assert.True(glow.Count == pixels, $"{name}: {pixels} of engine glow, not {glow.Count}");
             // the glow touches the craft along an edge: it is its engine, not a speck
             (int gx, int gy) = glow[0];
             Assert.Contains(new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }, d => g[gy + d.Item2][gx + d.Item1] is 'W' or 'D');
@@ -723,6 +830,7 @@ public sealed class PuddleJumperTrayIconTests
     [InlineData(16, 2)]   // at 16 the smaller ring sits close behind the slimmer ship
     [InlineData(20, 3)]
     [InlineData(24, 3)]
+    [InlineData(32, 4)]
     public void TheSmallCraftIsBluntAndTheRingIsOnePiece(int size, int minimumGap)
     {
         foreach (string name in new[] { $"map-{size}", $"map-{size}-light" })
@@ -755,6 +863,7 @@ public sealed class PuddleJumperTrayIconTests
     [InlineData(16, 3)]
     [InlineData(20, 5)]
     [InlineData(24, 7)]
+    [InlineData(32, 8)]
     public void TheOneColourMarksHaveAWiderGapAndAThinFlatRing(int size, int minimumGap)
     {
         char[][] g = Rows(RedrawnMaps[$"map-mono-{size}"]);
