@@ -53,31 +53,6 @@ public sealed class PjProseNamesTests
     [
     ];
 
-    /// <summary>
-    /// Names a published version's notes use that a later version renamed or moved: those notes describe the app as it was released and are not edited after. Each is its file, the
-    /// name and its line, so a new use elsewhere still fails; the test below fails when one is no longer there.
-    /// </summary>
-    private static readonly (string File, string Name, int Line, string Now)[] Retired =
-    [
-        // one verb for the first step (#277): the button that was Set up is Start sharing; the first time it shows the notice before it starts
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up", 13, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up once", 13, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up", 19, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Update Snowflake", 9, "installing the next version, or Start sharing (#278)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Update Snowflake", 15, "installing the next version, or Start sharing (#278)"),
-        // Start and Stop only (#278): the setup program and Start sharing do what these buttons did
-        ("docs/release-notes-puddle-jumper-0.9.1.md", "Remove sharing", 29, "Stop sharing (#278)"),
-        ("docs/release-notes-puddle-jumper-0.9.1.md", "Remove sharing… in Settings", 29, "Stop sharing (#278)"),
-        ("docs/release-notes-puddle-jumper-0.9.1.md", "Update Snowflake", 43, "installing the next version, or Start sharing (#278)"),
-    ];
-
-    [Fact]
-    public void RetiredNamesAreStillOnTheirLines()
-    {
-        List<UiNameScan.Hit> hits = HitsInTheDocuments();
-        Assert.All(Retired, r => Assert.Contains(hits, h => h.File == r.File && h.Name == r.Name && h.Line == r.Line));
-    }
-
     private static string[] Missing() => [.. Documents().Where(d => !File.Exists(Repo.File(d.Path))).Select(d => d.Path)];
 
     private static List<UiNameScan.Hit> HitsInTheDocuments()
@@ -105,7 +80,7 @@ public sealed class PjProseNamesTests
     public void DocumentsNameOnlyButtonsTheAppHas()
     {
         string[] problems = [.. HitsInTheDocuments()
-            .Where(h => !Known.Any(k => k.File == h.File && k.Name == h.Name && k.Line == h.Line) && !Retired.Any(r => r.File == h.File && r.Name == h.Name && r.Line == h.Line))
+            .Where(h => !Known.Any(k => k.File == h.File && k.Name == h.Name && k.Line == h.Line))
             .Select(h => h.ToString())];
         Assert.True(problems.Length == 0, "Names in the documents that the app does not have (fix the document, or the app's name if the document is right):\n" + string.Join("\n", problems));
     }

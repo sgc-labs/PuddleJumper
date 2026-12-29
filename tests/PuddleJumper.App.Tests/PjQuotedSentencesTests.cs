@@ -247,7 +247,7 @@ public sealed class PjQuotedSentencesTests
     {
         // short words such as "check" or "proxy" are listed for the one place that quotes them; the same words quoted in another document must still be the app's
         Assert.True(Listed(new("lib/sgc-shared/docs/elevated-helper.md", 1, "check")));
-        Assert.False(Listed(new("docs/release-notes-puddle-jumper-0.9.0.md", 1, "check")));
+        Assert.False(Listed(new("docs/release-notes-puddle-jumper-0.9.3.md", 1, "check")));
         Assert.True(Listed(new("docs/puddle-jumper-store-listing.md", 1, "proxy")));
         Assert.False(Listed(new("docs/proxy-host-facts.md", 1, "proxy")));
         Assert.True(Listed(new("docs/release-puddle-jumper.md", 1, "Windows protected your PC")));
