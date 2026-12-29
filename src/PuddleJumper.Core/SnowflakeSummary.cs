@@ -193,7 +193,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public const string FirstStartLine = "People whose internet is censored will connect through this PC. They can see its internet address.";
 
     /// <summary>The rest of what a person might refuse over. About answers more, under "Is it safe for me?".</summary>
-    public const string FirstStartMore = "The Tor Project's servers see the address too, and so do two run by Google and BlackBerry.\r\n\r\n"
+    public const string FirstStartMore = "The Tor Project's servers see the address too. So do two run by Google and BlackBerry, which tell this PC what its address is.\r\n\r\n"
         + "What people send is encrypted, and Puddle Jumper cannot read it. They cannot reach your files.\r\n\r\n"
         + "Sharing carries on after a restart. There is no data limit unless one is set in Settings.\r\n\r\n"
         + "Puddle Jumper opens when you sign in, unless that is turned off.";

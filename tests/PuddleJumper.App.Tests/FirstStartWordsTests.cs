@@ -51,7 +51,7 @@ public sealed class FirstStartWordsTests
         string more = w.AHero.Details;
         Assert.Contains("Tor Project's servers see the address too", more, StringComparison.Ordinal);   // who else learns the address
         Assert.Contains("Google", more, StringComparison.Ordinal);
-        Assert.Contains("BlackBerry", more, StringComparison.Ordinal);
+        Assert.Contains("BlackBerry, which tell this PC what its address is", more, StringComparison.Ordinal);   // and why
         Assert.Contains("What people send is encrypted", more, StringComparison.Ordinal);   // that it passes through
         Assert.Contains("Puddle Jumper cannot read it", more, StringComparison.Ordinal);
         Assert.Contains("They cannot reach your files.", more, StringComparison.Ordinal);

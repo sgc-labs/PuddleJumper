@@ -55,7 +55,7 @@ Also in the app: About, under **Is it safe for me?**
 - **Do I use Tor myself?** No. Other people use Tor through this PC. Your own browsing does not go through Tor.
 - **Can I see what they send?** No. It is encrypted, and goes only to the Tor Project's server. Puddle Jumper cannot read it.
 - **How much data does it use?** As much as the people you help need, unless you set a limit in Settings.
-- **Who can see my internet address?** The people you help, the Tor Project's servers, servers run by Google and BlackBerry that help find this address, and GitHub, for new versions of Puddle Jumper. Sites those people visit cannot. Your internet provider sees these connections, but not what passes through.
+- **Who can see my internet address?** The people you help, the Tor Project's servers, and GitHub, for new versions of Puddle Jumper. So can servers run by Google and BlackBerry: they tell this PC its own address, so the people you help can reach it. Sites those people visit cannot see it. Your internet provider sees these connections, but not what passes through.
 - **Which networks can I share on?** Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. Stop sharing while a VPN is connected.
 - **Is it legal where I live?** Puddle Jumper cannot tell you: laws differ by country. The Tor Project's legal FAQ covers United States law only. It is not legal advice. [The Legal FAQ for Tor Relay Operators](https://community.torproject.org/relay/community-resources/eff-tor-legal-faq/)
 - **What if I take this PC to work, school or abroad?** Press Stop sharing before you go. It stays off, even after a restart.
