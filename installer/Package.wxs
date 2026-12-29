@@ -2,17 +2,16 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later
      Copyright (C) 2026 SGC Labs contributors
 
-     Puddle Jumper's MSI, built by WiX v7 with no Velopack: only our own published files, in Program Files\PuddleJumper\current (the folder the app, the
-     helper and the sign-in entry already expect), a Start menu entry, a desktop shortcut when asked for, the two actions of our own, which get sharing ready and remove it, Windows Installer's own removal of the sharing service, and WiX's closing of an open copy of the app (below). It has no window of its
-     own: it is installed by the setup .exe (Bundle.wxs), whose window is the family's, and Burn hides its entry from the Apps list so the setup's is the one. -->
+     Puddle Jumper's MSI. It has no window: the setup .exe installs it (Bundle.wxs), and Burn hides its entry from the Apps list so that only setup's
+     is there. The app, the helper and the sign-in entry expect the folder Program Files\PuddleJumper\current. -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <!-- Its own upgrade code, not the 0.8.0 beta's Velopack code (docs/decisions.md); the beta is replaced through its own row below. -->
   <Package Name="Puddle Jumper" Manufacturer="SGC Labs" Version="$(var.Version)" UpgradeCode="{DA699A74-CEF3-4AB4-BF24-C922A3A6926F}"
            Scope="perMachine" Compressed="yes" Language="1033">
     <!-- the older version is removed inside the install's transaction, so an update that fails puts it back (afterInstallInitialize) -->
     <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of Puddle Jumper is already installed." />
-    <!-- the 0.8.0 beta, under Velopack's upgrade code: every version of it is removed the same way, in the same transaction, as its own removal for an upgrade
-         (UPGRADINGPRODUCTCODE set, so its sharing and settings stay; docs/decisions.md; Microsoft Learn, "Upgrade table", "RemoveExistingProducts action") -->
+    <!-- the 0.8.0 beta, under Velopack's upgrade code, goes in the same transaction. It is removed as for an upgrade (UPGRADINGPRODUCTCODE), so its sharing
+         and settings stay (docs/decisions.md; Microsoft Learn, "Upgrade table", "RemoveExistingProducts action") -->
     <Upgrade Id="{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}">
       <UpgradeVersion Minimum="0.0.0" IncludeMinimum="yes" Property="PJBETAFOUND" />
     </Upgrade>
@@ -34,12 +33,11 @@
             <Exclude Files="$(var.Publish)\PuddleJumper.App.exe" />
             <Exclude Files="$(var.Publish)\PuddleJumper.Elevated.exe" />
           </Files>
-          <!-- the helper makes current\support (its lock, and the support log if logs are kept) as it runs; nothing installed it, so the removal says it goes.
-               The row names the lock only, never the log or its guard: an update runs the removal of the version before too, and the log is kept through an update (not one from the 0.8.0 beta, whose own removal deletes the whole install folder); the helper
-               a complete removal starts deletes the log, its guard and the lock it makes later itself.
-               These rows match only what is there when the removal's script is written.
-               In the removal's log current stayed when the app's files went, because support was still in it, and no row asked for it again; so current and
-               the install folder each have a row too, and like support each goes only when empty (Microsoft Learn, "RemoveFile table"). Deepest first, in the source and by key. -->
+          <!-- The helper makes current\support as it runs, so nothing installed it and the removal must name it. Only the lock is named, never the support
+               log or its guard: an update runs the removal of the version before too, and keeps the log. In a complete removal the helper deletes the
+               log, its guard and any later lock itself; these rows match only what is there when the removal's script is written.
+               current and the install folder need rows of their own: Windows Installer tries them once, while support is still there. Each goes only
+               when empty (Microsoft Learn, "RemoveFile table"). Deepest first, in the source and by key. -->
           <Directory Id="SupportFolder" Name="support">
             <Component Id="SupportCleanup" Guid="*">
               <RemoveFile Id="Clean1SupportFiles" Name="helper.lock" On="uninstall" />
@@ -53,9 +51,8 @@
       </Directory>
     </StandardDirectory>
 
-    <!-- The Start menu entry, for everyone on the PC. Its key path is a registry value under HKMU, which is HKLM in this per-machine package (ALLUSERS=1):
-         what ICE43 asks of a component with a shortcut that is not advertised (Root -1), with no per-user data beside it (ICE57). The target is named by its folder,
-         not the file's key, so the shortcut need not sit in the file's component (ICE69). -->
+    <!-- For everyone on the PC. The key path is a registry value because ICE43 asks for one, under HKMU, which is HKLM here (ICE57). The target is named by
+         its folder, so the shortcut need not sit in the file's component (ICE69). -->
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="StartMenuShortcut">
         <Shortcut Id="StartMenu" Name="Puddle Jumper" Target="[CurrentFolder]PuddleJumper.App.exe" WorkingDirectory="CurrentFolder" />
@@ -63,10 +60,8 @@
       </Component>
     </StandardDirectory>
 
-    <!-- A shortcut on the desktop, for everyone on the PC, only when the first install asked for it (the setup window's "Add a desktop shortcut" under Options;
-         Bundle.wxs passes DESKTOPSHORTCUT). The value the component writes is how a later update or repair knows: AppSearch puts what it finds in the property over
-         whatever the command line said (WiX's "remember property" pattern; Microsoft Learn, "AppSearch action"), so an update or a repair keeps the shortcut, and
-         with nothing found, on a first install, the command line stands. Removing the app removes the shortcut and the value with the component. -->
+    <!-- Only when the first install asked for it (Bundle.wxs passes DESKTOPSHORTCUT). An update or a repair keeps it: AppSearch puts the value the component
+         wrote over whatever the command line said, and with none found the command line stands (Microsoft Learn, "AppSearch action"). -->
     <Property Id="DESKTOPSHORTCUT" Secure="yes">
       <RegistrySearch Id="DesktopShortcutKept" Root="HKLM" Key="Software\SGC Labs\PuddleJumper" Name="DesktopShortcut" Type="raw" />
     </Property>
@@ -77,10 +72,8 @@
       </Component>
     </StandardDirectory>
 
-    <!-- Close any running copy of the app before its files are replaced or removed (install over an older version, update, repair,
-         removal). The app hides to the tray instead of closing, so WiX's CloseApplication sends each copy WM_QUERYENDSESSION and
-         WM_ENDSESSION with ENDSESSION_CLOSEAPP, which WPF treats as sign-out (App.SessionEnding), and ends any copy still running
-         after 5 seconds, without asking for a restart. The sharing program is separate and keeps running.
+    <!-- Close any open copy of the app before its files are replaced or removed. The app hides to the tray instead of closing, so it is sent
+         the messages of a sign-out (App.SessionEnding), and ended if it still runs after 5 seconds. Sharing is separate and keeps running.
          WiX does not wait for a copy it ended to be gone, and a file it still holds would ask for a restart. So a second row, run after the
          first by the same action, waits up to 10 seconds for every copy to be gone (WiX 7.0.1, CloseApps.cpp, SendApplicationMessage). It must
          never end anything itself: WiX still holds the first row's process numbers when it runs.
