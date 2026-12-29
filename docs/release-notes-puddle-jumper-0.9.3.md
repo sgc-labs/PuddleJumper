@@ -1,6 +1,6 @@
 # Puddle Jumper 0.9.3 (pre-release): release notes
 
-A draft, not published. Everything between the two rules below is the text of the release page; the checksum goes into the copy that is published, not here. Everything outside the rules is for whoever publishes it.
+Released 29 Dec 2026. The text between the two rules is the release page. Sources for the new sentences, except the audit and where it was tested, are in [an earlier version of this file](https://github.com/sgc-labs/PuddleJumper/blob/c0e51ae61c28085b5893373d67e78819319411ba/docs/release-notes-puddle-jumper-0.9.3.md).
 
 ---
 
@@ -33,6 +33,13 @@ The [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md)
 
 [PRIVACY.md](https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md) lists what it shares, keeps and contacts.
 
+### Audit
+
+An AI auditor, not the one that writes the code, read the whole code on 28 December 2026 (commit `a145a95b`) and the fixes on 29 December (commit `b4642a51`).
+
+- **Verdict: fail**, with no blocker. Two larger points are open and accepted for this version: a progress step says "Setting how fast it can send", though the limit can also hold what is received, and two unreleased SGC Labs apps are not yet in step with the code they share with this one. Four small points wait too.
+- **Fixed:** text cut off at the largest text size, notes and errors out of line in Settings, and an incomplete sentence about the speed limit.
+
 ### Install
 
 1. Download `PuddleJumperSetup-0.9.3.exe` below and run it. You need an administrator account. On Windows 10, install the latest Windows updates first.
@@ -51,48 +58,12 @@ From 0.9.0 or the 0.8.0 beta, pausing on a metered connection stays off until yo
 - At most one account sees all the numbers, and the settings. Every account can start and stop sharing.
 - The speed limit is only a guide: many very small messages can go past it.
 - A Microsoft Entra work or school account can't change the settings.
-- It has been tested on one Windows 11 PC, and in virtual machines on Windows 10 22H2, Windows 11 Home and Windows 11 Enterprise. Microsoft and .NET no longer support Windows 10 Home and Pro.
+- It has been tested in virtual machines on Windows 10 Pro 22H2, Windows 11 Home and Windows 11 Enterprise. On a real PC, running Windows 11, it was installed, shared for a short time and was removed. Microsoft and .NET no longer support Windows 10 Home and Pro.
 - An antivirus may wrongly flag it. Take it out of quarantine only if your download matches the SHA-256 below.
 
 `Get-FileHash "$HOME\Downloads\PuddleJumperSetup-0.9.3.exe"` in PowerShell should print:
-`<SHA-256 of PuddleJumperSetup-0.9.3.exe>`
+`67873973BB327F9CB95F4EAABAA055871A3642456CB81474E9EE9F3728A6010F`
 
 Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 
 ---
-
-## Before this is final
-
-- The line on a clock that was ahead is read again with the final sharing program.
-- The sentence on where it was tested is 0.9.2's. It is put right from 0.9.3's own installer test record.
-- `Directory.Build.props` still says 0.9.2: the version line is a commit of its own, after the audit.
-
-## The sharing program
-
-The Tor Project's Snowflake library is 2.15.5 (it was 2.15.4), unchanged. What is ours around it changed, so its own version is build 7 (it was 6):
-
-- It holds the speed limit itself, both ways, on every edition of Windows.
-- It starts afresh when the network is back after an outage, and after a first check that never ends.
-- With a data limit set, it waits for a start when the totals were lost. After a settings reset it waits until the settings are saved.
-- With a data limit set, sharing waits after 5 minutes when the totals cannot be saved, and the app says so.
-- From this version on, a clock that was ahead and is put right no longer holds the data limit for months. If sharing already waits for a later month, raise the data limit or take it away.
-- It keeps the totals of the last 30 days, and writes the day's and the month's numbers once an hour for every account to read.
-
-An update puts it in place of the old one, so sharing that is on stops for a moment and anyone connected moves to another volunteer's computer.
-
-## For the person publishing: where each new or changed sentence comes from
-
-| Sentence or fact | Source |
-|---|---|
-| Update downloads a new version and starts its setup, and an administrator says yes | `lib\sgc-shared\src\Sgc.Core\Updates`; `docs\for-it-departments.md`, on updates |
-| Connections, and the last 30 days as bars | `ConnectionsWindow.xaml.cs`; the design page, section 11 (#282) |
-| Windows line up; the title bar button | the library's `WindowSnap.cs`, `MoveWindowButton.cs` and `WindowCorner.cs` |
-| Theme and staying on top | `SettingsWindow.xaml` (`ATheme`, `AOnTop`) |
-| The tray menu answers the keyboard | the library's `TrayKeys.cs` (sgc-shared#302); tried on Windows 10 and 11, with 0.9.2 and with this version |
-| GitHub sees the address when Update is pressed | `PRIVACY.md`; the same page for IT departments, on addresses |
-| Every account sees the numbers for today and this month while sharing is on | `snowflake\host\summary.go`; `SharedNumbers.cs` (#293) |
-| The speed limit works on Windows Home, holds both ways, and is a guide | `snowflake\host\ratelimit.go`; `docs\snowflake-host-design-notes.md` (#94) |
-| The messages about this PC | `PcState.cs`; `SnowflakeSummary.cs` (#82) |
-| Sharing goes on sooner after an outage | `snowflake\host\network.go` |
-| The library is 2.15.5; build 7 | `snowflake\host\go.mod`; `hostVersion` in `snowflake\host\host.go` |
-| Where it was tested | 0.9.2's sources until 0.9.3 has its own record |

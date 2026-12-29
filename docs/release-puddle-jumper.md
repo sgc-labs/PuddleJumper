@@ -129,7 +129,7 @@ The tray icon library's three .dll files are not ours and are not listed.
 
 **Microsoft Defender checks everything first** (`tools\Test-Defender.ps1`). The script refuses unless Defender is the PC's antivirus and set as on a home PC, updates it, then runs `MpCmdRun -Scan -ScanType 3 -File <path> -DisableRemediation` on the setup program and all that came out of it. A detection, or a check that could not be made, writes no list and stops the release. The record is `PuddleJumperSetup-<version>-defender.txt` in the releases folder; it is kept, not published. A detection goes in #3.
 
-The setup program's value goes into the copy of the text that is published (step 11), never into the notes: they may not change after the audit.
+The setup program's value goes into the copy of the text that is published (step 11), and not into the notes until the release is out: they may not change between the audit and the release.
 
 ## 11. Tag and publish
 
@@ -147,7 +147,7 @@ $rules = @(0..($lines.Count - 1) | Where-Object { $lines[$_] -eq '---' })
 [System.IO.File]::WriteAllLines((Join-Path $PWD 'dist\PuddleJumper\release-text-0.9.3.md'), $lines[($rules[0] + 1)..($rules[1] - 1)])
 ```
 
-Open that file, put the setup program's SHA-256 in its place, and check it. It says the release is not signed and what Windows will show: "Windows protected your PC", then More info and Run anyway. Smart App Control blocks unsigned programs and offers no exception.
+Open that file, put the setup program's SHA-256 in its place and the audit's result above **Install**, and check it. It says the release is not signed and what Windows will show: "Windows protected your PC", then More info and Run anyway. Smart App Control blocks unsigned programs and offers no exception.
 
 Then, on the pushed `main` commit:
 

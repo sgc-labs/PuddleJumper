@@ -2,7 +2,7 @@
 
 Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases).
 
-## [0.9.3] - not released yet
+## [0.9.3] - 2026-12-29
 
 ### Added
 
