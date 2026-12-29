@@ -22,7 +22,7 @@ internal static class PjUiNames
 {
     private static readonly Regex XamlAttribute = new(@"\b(Text|Content|Header|Title|AutomationProperties\.Name)=""([^""]*)""", RegexOptions.CultureInvariant);
 
-    private static readonly HashSet<string> PressedElements = new(StringComparer.Ordinal) { "Button", "CheckBox", "RadioButton", "ToggleButton", "MenuItem", "Hyperlink", "Expander", "Disclosure" };
+    private static readonly HashSet<string> PressedElements = new(StringComparer.Ordinal) { "Button", "CheckBox", "RadioButton", "ToggleButton", "MenuItem", "Hyperlink", "Expander", "Disclosure", "DisclosureHeader", "Switch" };
 
     // after the fields Collect reads: static fields are set in the order they are written
     private static readonly (HashSet<string> All, HashSet<string> Buttons) Sets = Collect();
@@ -32,7 +32,7 @@ internal static class PjUiNames
 
     /// <summary>
     /// Only what a person presses or ticks, in the same form: the buttons, switches and disclosure headers of the XAML (<c>Button</c>, <c>CheckBox</c>, <c>RadioButton</c>, <c>ToggleButton</c>,
-    /// <c>MenuItem</c>, <c>Hyperlink</c> by their <c>Content</c> or <c>Header</c>, and <c>Expander</c> and <c>Disclosure</c> by its <c>Header</c>), what the code sets a button's text to, and the tray menu's entries.
+    /// <c>MenuItem</c>, <c>Hyperlink</c>, <c>DisclosureHeader</c> by their <c>Content</c> or <c>Header</c>, <c>Expander</c> and <c>Disclosure</c> by its <c>Header</c>, and a <c>Switch</c> whose words stand beside it by its spoken name), what the code sets a button's text to, and the tray menu's entries.
     /// A document that says "press X" or "the button X" is held to this set; a heading, a window title or a sentence the app says is not in it.
     /// </summary>
     internal static IReadOnlySet<string> Buttons => Sets.Buttons;
@@ -65,7 +65,8 @@ internal static class PjUiNames
                 // what a person presses: the Content or Header of the controls that are pressed (the file is XML)
                 foreach (XElement element in XDocument.Parse(xaml).Descendants().Where(e => PressedElements.Contains(e.Name.LocalName)))
                 {
-                    string? label = (string?)element.Attribute("Content") ?? (string?)element.Attribute("Header");
+                    string? label = (string?)element.Attribute("Content") ?? (string?)element.Attribute("Header")
+                        ?? (element.Name.LocalName == "Switch" ? (string?)element.Attribute("AutomationProperties.Name") : null);
                     if (label is not null && !label.Contains('{', StringComparison.Ordinal)) { Add(label, pressed: true); }
                 }
             }

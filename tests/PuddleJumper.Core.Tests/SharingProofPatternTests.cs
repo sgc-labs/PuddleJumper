@@ -46,7 +46,9 @@ public sealed class SharingProofPatternTests
         Assert.Matches("x:Name=\"ASettings\"[^>]* AutomationProperties.Name=\"Settings\"", File.ReadAllText(Path.Join(RepoRoot.Library, "src", "Sgc.Shell", "Design", "BrandParts.xaml")));
         string settings = File.ReadAllText(Path.Join(app, "SettingsWindow.xaml"));
         Assert.Matches("x:Name=\"ASave\"[^>]* Content=\"Save\"", settings);
-        Assert.Matches("<CheckBox x:Name=\"ALimitMonth\"[^>]* Content=\"Limit data each month\"", settings);
+        // the family's Switch is a check box to the test, which finds it by its spoken name; the words beside it are the same
+        Assert.Matches("<d:Switch x:Name=\"ALimitMonth\"[^>]* AutomationProperties.Name=\"Limit data each month\"", settings);
+        Assert.Matches("<TextBlock x:Name=\"AMonthWords\" Text=\"Limit data each month\"", settings);
         Assert.Matches("x:Name=\"AClose\"[^>]* Content=\"Close\"", File.ReadAllText(Path.Join(RepoRoot.Library, "src", "Sgc.Shell", "ProgressWindow.xaml")));
     }
 

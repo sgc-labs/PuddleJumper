@@ -155,7 +155,7 @@ public sealed class PjProseNamesTests
         {
             PuddleJumper.App.SupportReportFile.ButtonLabel, "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
             "Start sharing", "Stop sharing", "Open the new version", "Keep logs", "Delete logs",
-            "Remove Puddle Jumper", "Keep it", "Licence and legal",
+            "Remove Puddle Jumper", "Keep it", "Is it safe for me?",
             "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
             "Limit people at once", "Spread it across the month", "Pause on battery", "Countries", "Privacy",
         })
@@ -167,6 +167,7 @@ public sealed class PjProseNamesTests
         Assert.DoesNotContain("Set up", PjUiNames.Real);
         Assert.DoesNotContain("Set up sharing on this PC", PjUiNames.Real);
         Assert.DoesNotContain("Keep logs to help fix problems", PjUiNames.Real);
+        Assert.DoesNotContain("Licence and legal", PjUiNames.Real);
     }
 
     [Fact]
@@ -176,7 +177,7 @@ public sealed class PjProseNamesTests
         {
             PuddleJumper.App.SupportReportFile.ButtonLabel, "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
             "Start sharing", "Stop sharing", "Open the new version", "Keep logs", "Delete logs",
-            "Remove Puddle Jumper", "Keep it", "Licence and legal", "Fix it",
+            "Remove Puddle Jumper", "Keep it", "Is it safe for me?", "Fix it",
             "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
             "Limit people at once", "Spread it across the month", "Pause on battery", "Limit data each month", "Limit speed",
         })
