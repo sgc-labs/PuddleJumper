@@ -29,7 +29,10 @@ public interface IProxyConf
 
 public interface IProxyStatus
 {
-    /// <summary>Null when the proxy does not answer, or when any process but <paramref name="processId"/> listens on the port.</summary>
+    /// <summary>
+    /// Null when the proxy does not answer, or when <paramref name="processId"/> is not what takes connections to the port on 127.0.0.1
+    /// (<see cref="ProxyListeners.Problem"/>).
+    /// </summary>
     Task<SnowflakeReading?> ReadAsync(int port, int processId, CancellationToken cancel);
 }
 
@@ -143,8 +146,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             if (changes.Enabled is not null) { steps.Add(new("Setting whether it starts with Windows", StartType, UndoStartType)); }
             steps.Add(new("Making Puddle Jumper use them", Apply, UndoApply));
             // Last, so nothing is deleted if an earlier step failed: the proxy lets go of its logs only after it has taken the new file. A
-            // run
-            // cut short says it could not be finished, and the same button finishes it.
+            // run cut short says it could not be finished, and the same button finishes it.
             if (changes.DeleteLogs) { steps.Add(new ElevatedStep(DeleteLogsStep, DeleteKept, Irreversible: true)); }
             return steps;
         }
@@ -182,8 +184,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             if (!SnowflakeLayout.IsPuddleJumpers(op.Files.CheckedMarker(op.Root), op.Service, op.Records)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             _endsWait = afterReset && WaitsForASave();
             // The service lets the person who set it up start, stop and pause it (the helper itself already refused any account but the
-            // app's).
-            // While sharing waits for a save it may be any account that can approve the helper as itself, which is an administrator's.
+            // app's). While sharing waits for a save it may be any account that can approve the helper as itself, which is an
+            // administrator's.
             if (!_endsWait) { await _service.RequireThePersonsAsync(op.Service, userSid, ct).ConfigureAwait(false); }
             // When a new speed limit is being set, Windows must say whether it holds an old one: that could be the lower.
             if (changes.RateMbit is not null) { _limitNow = op._oldLimit.Find(); }
@@ -193,16 +195,14 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             _current = current!;
             _new = changes.ApplyTo(_current);
             // An earlier version's program refuses a settings file with a line it does not know, and would not start again after a restart.
-            // A
-            // line already in the file stays: the program there has read it before.
+            // A line already in the file stays: the program there has read it before.
             if (_new.PauseOnMetered && !_current.PauseOnMetered && !op.ProgramReadsMetered()) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             // newer still: only the program this app was built with is known to read it
             if (_new.RateMbit > 0 && _current.RateMbit == 0 && !op.ProgramIsPinned()) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (changes.RateMbit is null && _limitNow is not null)
             {
                 // Nothing was asked of the speed limit, so what holds now goes on: the program takes the Windows one over where it can, or
-                // that one
-                // is left alone.
+                // that one is left alone.
                 if (op.ProgramIsPinned()) { _new = _new with { RateMbit = OldSpeedLimit.Lower(_current.RateMbit, op._oldLimit.Counts(_limitNow)) }; }
                 else { _limitNow = null; }
             }
@@ -232,7 +232,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             _pid = await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false);
         }
 
-        /// <summary>The state it was still in when the time was up; null when there is no service.</summary>
+        /// <summary>The settled state, or the one it was still in (…_PENDING) when the time was up; null when there is no service.</summary>
         private async Task<string?> SettledAsync(CancellationToken ct)
         {
             string? state = null;
@@ -355,8 +355,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         private async Task Use(CancellationToken ct)
         {
             // Anybody signed in may have started it since it was seen stopped, on the settings from before the save. After a reset such a
-            // start
-            // is refused at once: the wait may end only on settings known to be in use. Any other save waits for the program and asks it.
+            // start is refused at once: the wait may end only on settings known to be in use. Any other save waits for the program and asks
+            // it.
             if (_endsWait && !_running && changes.Enabled != false && await _service.StateAsync(op.Service, ct).ConfigureAwait(false) != "STOPPED") { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
             if (!_running && _changed && changes.Enabled != false) { await LookAgainAsync(ct).ConfigureAwait(false); }
             if (changes.Enabled == false)
@@ -420,8 +420,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             if (_stateBefore is "RUNNING" or "PAUSED" && now == "STOPPED")
             {
                 // A service cannot be started paused: a proxy that was paused shares from its start until its page answers and it is
-                // paused, and
-                // is never left sharing.
+                // paused, and is never left sharing.
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
                 string why = await op.Runtime.WaitUpAsync(op.Service, _new.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
                 if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start again: {why}.{await HeldAsync(wasPaused, ct).ConfigureAwait(false)}"); }

@@ -13,8 +13,8 @@ public static partial class SnowflakeLayoutRights
     private const string ReadRights = "0x1200a9", ChangeRights = "0x1301bf";
 
     /// <summary>
-    /// The service and the one account named can only read, and nothing is inherited from above. No group is ever named, and nobody at all
-    /// when <paramref name="userSid"/> is null.
+    /// Administrators and SYSTEM have full control; the service and the one account named can only read. Nothing is inherited from above.
+    /// With <paramref name="userSid"/> null nobody else is named, and no other group ever is.
     /// </summary>
     public static string RootSddl(string serviceSid, string? userSid)
     {

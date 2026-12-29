@@ -88,10 +88,8 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
             {
                 if (remove.Files.FolderProblem(remove.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
                 // Chappa'ai sets up a proxy with the same service, folder and kind: only the marker's app line tells them apart. An empty
-                // folder goes
-                // too: a setup cut short before its marker leaves one, and a removal takes the marker last. A marker that cannot be read
-                // (too big, or
-                // others can write it) is not an empty folder, so it is left as it is.
+                // folder goes too: a setup cut short before its marker leaves one, and a removal takes the marker last. A marker that
+                // cannot be read (too big, or others can write it) is not an empty folder, so it is left as it is.
                 string? marker = await MarkerAsync(ct).ConfigureAwait(false);
                 provenOurs = SnowflakeLayout.MarkerProvesPuddleJumper(marker, remove.Service);
                 if (!provenOurs && !(marker is null && remove.Files.IsEmpty(remove.Root))) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }

@@ -310,10 +310,9 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         {
             using SafeNode parentNode = SafeFs.OpenRoot(parent, directory: true);
             // Checked again on the handle the folder is created through: whatever changed at the path since the earlier look, no one else
-            // can
-            // delete, rename or change permissions of what is in the new folder.
+            // can delete, rename or change permissions of what is in the new folder.
             if (AdminOnly.CheckDescriptor(parent, SafeFs.GetSecurity(parentNode), parent: true) is { } parentNow) { throw new UnsafePathException($"Refusing {parent}: {parentNow}"); }
-            // An empty one of another account under the same name; if it stays, the creating fails.
+            // An empty folder another account made under the proxy's own name is taken away; if it stays, the creating fails.
             if (Exists(full) && AdminOnly.Check(full) is not null) { _ = ReplaceEmptyFolderOfAnother(full); }
             made = SafeFs.CreateChild(parentNode, name, directory: true, rootSecurity);
             // The folder is ours, since creating one that exists fails; it is checked before anything goes in it.
@@ -368,7 +367,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <summary>
-    /// How many failures <see cref="ProtectFolders(string, string, string?)"/> goes past before it leaves the rest of the files.
+    /// How many failures <see cref="ProtectFolders(string, string, string?, Action?)"/> goes past before it leaves the rest of the files.
     /// </summary>
     private const int FailuresGonePast = 5;
 
@@ -564,8 +563,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         try
         {
             // Not opened to be deleted until it is empty: that is refused while another program has the folder itself open, and would keep
-            // all
-            // that is in it.
+            // all that is in it.
             using (SafeNode folder = SafeFs.OpenRoot(root, directory: true))
             {
                 if (RemoveEach(folder, 0, listed) is { } left) { ExceptionDispatchInfo.Throw(left); }
@@ -848,7 +846,7 @@ public sealed class WindowsPcInventory : IPcInventory
     /// <param name="profileOf">The profile folder of an account's SID, or null.</param>
     internal static bool? DefaultsAreThere(string? account, Func<string, string?> profileOf)
     {
-        // Their names are the same on every PC. Looking up any other account can ask a server on the network.
+        // Only accounts whose names are the same on every PC: looking up any other can ask a server on the network.
         string? sid = account?.ToUpperInvariant() switch
         {
             null or "" or "LOCALSYSTEM" or @".\LOCALSYSTEM" or @"NT AUTHORITY\SYSTEM" => "S-1-5-18",

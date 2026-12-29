@@ -64,8 +64,7 @@ public sealed class ProxyKeptFile : IProxyKept
             }
             catch (Exception e) when (SafeFs.IsNotThere(e)) { return null; }
             // Its own rules let administrators in, so a refusal is another program's doing (an antivirus, or a deleted file still open).
-            // Not a
-            // damaged file, for which sharing would be made again.
+            // Not a damaged file, for which sharing would be made again.
             catch (Exception e) when (KeptSharing.IsDenied(e)) { throw KeptSharing.AsHeld(e); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException && !KeptSharing.IsHeld(e)) { return []; }
         }

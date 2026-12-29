@@ -130,9 +130,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // file with it.
             .. install is not null ? (ElevatedStep[])[new(StoppedStep, LeaveStopped)] : [],
             .. setup.Blocks is not null ? (ElevatedStep[])[new(BlockStep, MakeBlock, UndoBlock)] : [],
-            // Started first, as the system, and given its rules last: until the program is seen stopped, only an administrator can start
-            // it,
-            // so no other account can get in the way of that first start. The service's undo takes the rules with it.
+            // In a set-up that asks nothing the service is started first and given its rules last: until the program is seen stopped, only
+            // an administrator can start it, so no other account can get in the way of that first start. The service's undo takes the rules
+            // with it.
             .. install is null
                 ? (ElevatedStep[])[new("Letting you start and pause it", GrantUser), new("Starting sharing", Start, UndoStart)]
                 : [new(ReadyStep, StartAndForget, SaveAndUndoStart), new(WhoStep, GrantUser, UndoGrant)],
@@ -153,8 +153,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
                 _clearLeft = true;
             }
             // A record of ours left with no service (deleted by hand, or a removal cut short) is cleared by a set-up that asks nothing:
-            // there
-            // is no button left to clear it with.
+            // there is no button left to clear it with.
             EventSourceKind source = setup.Events.KindOf(setup.Service);
             _clearSource = install is not null && source == EventSourceKind.Own;
             if (source != EventSourceKind.None && !_clearSource) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
@@ -203,8 +202,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // WindowsPcInventory's one failure for a services key, list or value it could not read
             catch (UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.CouldNotCheckPc); }
             // torWarningAccepted covers any Tor; torNotCheckedAccepted covers Tor whose settings could not be checked, never a bridge we
-            // can
-            // see. A set-up by the setup program shares nothing until Start sharing is pressed, and the app asks then.
+            // can see. A set-up by the setup program shares nothing until Start sharing is pressed, and the app asks then.
             TorYes needed = install is null ? TorOnPc.YesNeeded(tors) : TorYes.None;
             if (needed == TorYes.Bridge && !bridgeAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorBridgeFound); }
             if (needed == TorYes.NotChecked && !notCheckedAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorFoundNotChecked); }
@@ -411,9 +409,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         private async Task Start(CancellationToken ct)
         {
             // Set to start with Windows only now that the folder is there with its program. Before, a set-up cut short (power, a restart)
-            // would
-            // leave Windows to start a program that is not there yet, and any account could make the folders above it and put one there.
-            // Nor is it ever set to start by itself without the stop.
+            // would leave Windows to start a program that is not there yet, and any account could make the folders above it and put one
+            // there. Nor is it ever set to start by itself without the stop.
             if (install is not null && install.Stop.Read(setup.Root) is null) { throw new InvalidOperationException("The stop is not in place."); }
             await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
             // a refusal shows as the proxy not answering
@@ -484,7 +481,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
     /// <summary>
     /// The program the home network block is for, or null for none. Windows Firewall has to answer before anything is changed, so
-    /// <see cref="SnowflakeInstall"/> asks too, in the first check of each run.
+    /// <see cref="SnowflakeInstall"/> asks too, in the first check of a run that changes something before these checks.
     /// </summary>
     internal string? LookForBlock() => blocks is null ? null : FirewallService.FindBlock(blocks, service, sc);
 

@@ -278,8 +278,7 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
         await StopAsync(name, cancel).ConfigureAwait(false);
         ScResult r = await sc.RunAsync(SnowflakeServiceCommands.Delete(name), cancel).ConfigureAwait(false);
         // 1072: something like Services or Event Viewer has it open, and it goes when that lets go. Each code counts only when sc.exe
-        // printed
-        // it.
+        // printed it.
         if (!r.Ok && !r.Said(NotFound) && !r.Said(MarkedForDeletion)) { throw new InvalidOperationException($"Removing the service {name} failed (sc.exe said {r.ExitCode})."); }
     }
 

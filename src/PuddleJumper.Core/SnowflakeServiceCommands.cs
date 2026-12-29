@@ -6,8 +6,8 @@ namespace PuddleJumper.Core;
 
 /// <summary>
 /// The sc.exe argument lists a Snowflake proxy's service needs. No label sc.exe prints is read, because Windows translates them: changes
-/// are judged by exit code and failure number, and <see cref="SdShow"/>, the one read, prints SDDL, which is not translated. Service names
-/// are checked here, so no command line is built from a name that is not plain.
+/// are judged by exit code and failure number, start and stop by the state Windows reports afterwards, and <see cref="SdShow"/>, the one
+/// read, prints SDDL, which is not translated. Service names are checked here, so no command line is built from a name that is not plain.
 /// </summary>
 public static partial class SnowflakeServiceCommands
 {
