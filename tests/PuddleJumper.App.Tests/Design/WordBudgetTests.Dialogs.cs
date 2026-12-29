@@ -43,11 +43,11 @@ public sealed partial class WordBudgetTests
         ["Update the list of countries"] = (25, 0),
         ["Add the list of countries"] = (25, 0),
         ["Changed number of people"] = (28, 0),
-        ["Tor bridge warning"] = (36, 14),
-        ["Tor unreadable warning"] = (52, 14),
-        ["Tor could not be checked warning"] = (45, 14),
-        ["Tor could not be checked warning, before Windows asks"] = (45, 14),
-        ["Tor bridge warning, before Windows asks"] = (36, 14),
+        ["Tor bridge warning"] = (40, 14),
+        ["Tor unreadable warning"] = (56, 14),
+        ["Tor could not be checked warning"] = (49, 14),
+        ["Tor could not be checked warning, before Windows asks"] = (49, 14),
+        ["Tor bridge warning, before Windows asks"] = (40, 14),
     };
 
     [Fact]

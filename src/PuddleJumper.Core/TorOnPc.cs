@@ -107,16 +107,16 @@ public static partial class TorOnPc
     /// <summary>
     /// The warning for Tor set up as a bridge, shown when the app or the helper (<c>ElevatedWhy.TorBridgeFound</c>) finds one.
     /// </summary>
-    public const string BridgeWarning = "A bridge's address should stay secret, and everyone you help can see this PC's address. We recommend you do not share here.";
+    public const string BridgeWarning = "A bridge's address should stay secret, and everyone you help can see your internet address. We recommend you do not start sharing on this internet connection.";
 
     /// <summary>The warning for Tor whose settings could not be read or fully checked: Tor is known to be here.</summary>
-    public const string UnreadableWarning = "Its settings could not be fully checked, so it may be a bridge. A bridge's address should stay secret, and everyone you help can see this PC's address. If you are not sure, do not share here.";
+    public const string UnreadableWarning = "Its settings could not be fully checked, so it may be a bridge. A bridge's address should stay secret, and everyone you help can see your internet address. If you are not sure, do not start sharing on this internet connection.";
 
     /// <summary>
     /// The warning for when the app cannot read this PC's services at all, so it cannot tell whether Tor is here. Without it the helper's
     /// own check, which reads them with administrator rights, would refuse until the person had seen a warning and send them round again.
     /// </summary>
-    public const string CouldNotCheckWarning = "If this PC has a Tor bridge, its address should stay secret, and everyone you help can see this PC's address. If you are not sure, do not share here.";
+    public const string CouldNotCheckWarning = "If this PC has a Tor bridge, its address should stay secret, and everyone you help can see your internet address. If you are not sure, do not start sharing on this internet connection.";
 
     /// <summary>
     /// The warning shown when the person said yes to <see cref="CouldNotCheckWarning"/> (or was not warned) and the helper then refused
@@ -124,7 +124,7 @@ public static partial class TorOnPc
     /// when the app's second look still sees no bridge. A yes to "cannot tell" does not count as a yes to this. A bridge the helper finds
     /// (<c>ElevatedWhy.TorBridgeFound</c>) is asked about with <see cref="BridgeWarning"/> instead.
     /// </summary>
-    public const string FoundAfterAllWarning = "This may be a Tor bridge. A bridge's address should stay secret, and everyone you help can see this PC's address. If you are not sure, do not share here. Nothing was changed.";
+    public const string FoundAfterAllWarning = "This may be a Tor bridge. A bridge's address should stay secret, and everyone you help can see your internet address. If you are not sure, do not start sharing on this internet connection. Nothing was changed.";
 
     /// <summary>
     /// The heading over <paramref name="warning"/>: what was found. A bridge's settings count whether its service runs or is stopped, so

@@ -50,7 +50,7 @@ It runs the Tor Project's own Snowflake library, unchanged. The sharing program 
 
 ## Questions before you share
 
-Also in the app: About, under **Is it safe for me?**
+All but the last are also in the app: About, under **Is it safe for me?**
 
 - **Do I use Tor myself?** No. Other people use Tor through this PC. Your own browsing does not go through Tor.
 - **Can I see what they send?** No. It is encrypted, and goes only to the Tor Project's server. Puddle Jumper cannot read it.
@@ -59,6 +59,7 @@ Also in the app: About, under **Is it safe for me?**
 - **Which networks can I share on?** Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. Stop sharing while a VPN is connected.
 - **Is it legal where I live?** Puddle Jumper cannot tell you: laws differ by country. The Tor Project's legal FAQ covers United States law only. It is not legal advice. [The Legal FAQ for Tor Relay Operators](https://community.torproject.org/relay/community-resources/eff-tor-legal-faq/)
 - **What if I take this PC to work, school or abroad?** Press Stop sharing before you go. It stays off, even after a restart.
+- **Can I run a Tor bridge at home too?** Not on the same internet connection. Everyone you help can see your internet address, and a censor that blocks it can block your bridge too.
 
 To report a problem, [open a public issue](https://github.com/sgc-labs/PuddleJumper/issues/new/choose), or press **Report a problem** in About.
 

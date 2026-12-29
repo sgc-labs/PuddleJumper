@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using PuddleJumper.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;
 using Sgc.TestSupport;
@@ -140,5 +141,33 @@ public sealed class DialogWindowPictureTests
         ConfirmWindow open = Question(ConfirmWords.RemoveApp());
         open.AMore.IsExpanded = true;
         Draw(open, BrandMode.Light, "real-confirm-225", 225);
+    });
+
+    /// <summary>The Tor warnings, the longest questions, with the biggest text on a small screen: the buttons stay in sight.</summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void TheTorWarningsKeepTheirButtonsInSightAtTheLargestText(BrandMode mode) => Sta.Run(() =>
+    {
+        using IDisposable forced = BrandTheme.Force(mode);
+        using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
+        using IDisposable size = TextScale.Force(225);
+        foreach ((string name, string warning) in new[]
+        {
+            ("bridge", TorOnPc.BridgeWarning),
+            ("unreadable", TorOnPc.UnreadableWarning),
+            ("not-checked", TorOnPc.CouldNotCheckWarning),
+            ("found-after-all", TorOnPc.FoundAfterAllWarning),
+        })
+        {
+            ConfirmWindow w = Question(ConfirmWords.TorOnThisPc(warning), 720);
+            StandIn(w, mode);
+            Looks.ShowOutOfSight(w);
+            foreach (FrameworkElement button in new FrameworkElement[] { w.AYes, w.ANo })
+            {
+                Rect at = button.TransformToAncestor(w).TransformBounds(new Rect(button.RenderSize));
+                Assert.True(new Rect(w.RenderSize).Contains(at), $"{name}: {at} in {w.RenderSize}");
+            }
+            Draw(w, mode, $"real-confirm-tor-{name}-225", 225);
+        }
     });
 }
