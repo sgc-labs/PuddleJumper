@@ -20,19 +20,17 @@ namespace PuddleJumper.Setup;
 /// </summary>
 internal static class SharingLeftovers
 {
-    /// <summary>
-    /// Sharing's folder, as PuddleJumper.Core's SnowflakeProxy.RootPath, and the file beside it, as its ProxyKeptFile (RemovalTruthTests
-    /// checks they match).
-    /// </summary>
+    /// <summary>SnowflakeProxy.RootPath in PuddleJumper.Core (RemovalTruthTests checks they match).</summary>
     internal static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SGC Labs", "Snowflake");
 
-    /// <summary>What goes after the folder's name for the settings and totals an update keeps.</summary>
+    /// <summary>
+    /// For the settings and totals an update keeps beside the folder: ProxyKeptFile in PuddleJumper.Core (checked by the same tests).
+    /// </summary>
     internal const string KeptSuffix = ".kept";
 
-    /// <summary>The ones of the two that are there now. Never throws.</summary>
+    /// <summary>The ones of the two that are there. Never throws.</summary>
     internal static IReadOnlyList<string> Read() => Read(Folder);
 
-    /// <summary>The same, for a folder of a test's.</summary>
     internal static IReadOnlyList<string> Read(string folder) => [.. new[] { folder, folder + KeptSuffix }.Where(IsThere)];
 
     // The folder above is for administrators only, so for an ordinary account Directory.Exists says no to what is there. Asked for its

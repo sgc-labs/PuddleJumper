@@ -5,10 +5,9 @@ using PuddleJumper.Core;
 namespace PuddleJumper.Elevated;
 
 /// <summary>
-/// The shared Main does the checks and the pipe work; this supplies the allowlist in <see cref="SnowflakeOperations"/>. Windows Installer
-/// also runs the helper as the system: with <c>--remove-for-uninstall</c> (<see cref="SnowflakeOperations.UninstallRemoval"/>, refused
-/// unless it is the installed copy run as the system or an elevated administrator), and once an install or update has succeeded with
-/// <c>--ready-for-install</c> (<see cref="SnowflakeOperations.InstallReady"/>, for the system alone).
+/// The shared Main does the checks and the pipe work; this supplies the allowlist. Windows Installer also runs the helper as the system:
+/// with <c>--remove-for-uninstall</c>, refused unless it is the installed copy run as the system or an elevated administrator, and once an
+/// install or update has succeeded with <c>--ready-for-install</c>, for the system alone.
 /// </summary>
 internal static class Program
 {

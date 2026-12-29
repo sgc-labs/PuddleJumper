@@ -15,26 +15,23 @@ using Microsoft.Win32;
 
 namespace PuddleJumper.Setup;
 
-/// <summary>What the setup can see of sharing on this PC, as it starts and as a page opens, so its pages say only what is true.</summary>
+/// <summary>What the setup can see of sharing on this PC, so that its pages say only what is true.</summary>
 internal enum SharingOnThisPc
 {
     /// <summary>Windows would not say. The pages use words true either way.</summary>
     Unknown,
 
-    /// <summary>There is no sharing service: Puddle Jumper is not installed, or its last step could not put sharing in.</summary>
+    /// <summary>Puddle Jumper is not installed, or its last step could not put sharing in.</summary>
     None,
 
-    /// <summary>
-    /// The service is there and shares nothing: a person stopped it, it was never started, it is switched off, or it did not start.
-    /// </summary>
+    /// <summary>A person stopped it, it was never started, it is switched off, or it did not start.</summary>
     Stopped,
 
-    /// <summary>The service is running or starting.</summary>
+    /// <summary>Or starting.</summary>
     Running,
 
     /// <summary>
-    /// The service is there with no record that Puddle Jumper made it: another app's, which the removal leaves, or an early Puddle
-    /// Jumper's.
+    /// There with no record that Puddle Jumper made it: another app's, which the removal leaves, or an early Puddle Jumper's.
     /// </summary>
     NotKnownOurs,
 
@@ -45,19 +42,16 @@ internal enum SharingOnThisPc
 }
 
 /// <summary>
-/// Reads the sharing service's state with the rights any account has, before anything is elevated. Which app made the service is the record
-/// on its own key in the registry (PuddleJumper.Core's RegistryServiceRecords). A person's stop shows as a paused service
-/// (snowflake/host/service_windows.go). It cannot see a pause of sharing's own (battery, limited data), which lives inside the program. The
-/// app reads the same service the same way (PuddleJumper.Core's ServiceQuery); the setup does not compile Core in.
+/// Reads the sharing service with the rights any account has, before anything is elevated; the setup does not compile Core in. A person's
+/// stop shows as a paused service (snowflake/host/service_windows.go). A pause of sharing's own (battery, limited data) lives inside the
+/// program and is not seen.
 /// </summary>
 internal static class SharingService
 {
-    /// <summary>The service's name, as PuddleJumper.Core's SnowflakeProxy.ServiceName (RemovalTruthTests checks they match).</summary>
+    /// <summary>SnowflakeProxy.ServiceName in PuddleJumper.Core (RemovalTruthTests checks they match).</summary>
     internal const string Name = "SgcSnowflake";
 
-    /// <summary>
-    /// The record on the service's key, as PuddleJumper.Core's RegistryServiceRecords (RemovalTruthTests checks they match).
-    /// </summary>
+    /// <summary>As RegistryServiceRecords in PuddleJumper.Core has them (checked by the same tests).</summary>
     internal const string RecordName = "SgcApp", RecordValue = "PuddleJumper";
 
     private const uint ScManagerConnect = 0x0001;
@@ -68,7 +62,7 @@ internal static class SharingService
     private const int Paused = 7;    // SERVICE_PAUSED
     private const int Disabled = 4;   // SERVICE_DISABLED
 
-    /// <summary>The state now. Never throws: anything Windows will not say is <see cref="SharingOnThisPc.Unknown"/>.</summary>
+    /// <summary>Never throws: anything Windows will not say is <see cref="SharingOnThisPc.Unknown"/>.</summary>
     internal static SharingOnThisPc Read()
     {
         IntPtr manager = IntPtr.Zero;
@@ -95,21 +89,18 @@ internal static class SharingService
         }
     }
 
-    /// <summary>
-    /// What Windows' number for a service's state means here. One on its way to another state may still be helping someone, so it counts as
-    /// running.
-    /// </summary>
-    /// <param name="ours">Whether the service carries Puddle Jumper's record; without it nothing is said of who is being helped.</param>
-    /// <param name="switchedOff">Whether Windows would not start it again.</param>
+    /// <summary>A service on its way to another state may still be helping someone, so it counts as running.</summary>
+    /// <param name="ours">Without Puddle Jumper's record nothing is said of who is being helped.</param>
+    /// <param name="switchedOff">Windows would not start it again.</param>
     internal static SharingOnThisPc Of(int state, bool ours, bool switchedOff = false) => !ours ? SharingOnThisPc.NotKnownOurs
         : state is Stopped or Paused ? SharingOnThisPc.Stopped
         : switchedOff ? SharingOnThisPc.DidNotClose : SharingOnThisPc.Running;
 
-    /// <summary>Whether the service's key under <paramref name="hive"/> says Puddle Jumper made it. False when it cannot be read.</summary>
+    /// <summary>Whether Puddle Jumper made the service. False when it cannot be read.</summary>
     internal static bool RecordOf(RegistryKey hive) =>
         ValueOf(hive, RecordName) is string app && string.Equals(app, RecordValue, StringComparison.Ordinal);
 
-    /// <summary>Whether the service's key under <paramref name="hive"/> says it is switched off. False when it cannot be read.</summary>
+    /// <summary>False when it cannot be read.</summary>
     internal static bool IsSwitchedOff(RegistryKey hive) => ValueOf(hive, "Start") is Disabled;
 
     private static object? ValueOf(RegistryKey hive, string value)
