@@ -218,8 +218,8 @@ public sealed partial class PjSetupWordingTests
         Assert.Equal(2, options.Choices.Count);
         SetupChoice versions = options.Choices[0], signIn = options.Choices[1];
 
-        Assert.Equal("Check for new versions", versions.Label);
-        Assert.Contains("Content=\"" + versions.Label + "\"", settings, StringComparison.Ordinal);
+        Assert.Equal("Let Puddle Jumper check for new versions", versions.Label);   // who
+        Assert.StartsWith("Once installed.", versions.Line, StringComparison.Ordinal);   // when: setup itself asks nobody
         Assert.Equal(ReleaseChoice.KeyPath, versions.Key);
         Assert.Equal(ReleaseChoice.ValueName, versions.Value);
         Assert.Equal(ReleaseChoice.OnArgument, versions.OnArguments);

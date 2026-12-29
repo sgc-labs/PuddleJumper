@@ -38,11 +38,11 @@ internal static class SetupWording
 
     // Keys, values and arguments match the app's ReleaseChoice and SignInStart, which this program does not compile in.
 
-    /// <summary>The line says what the check sends and to whom (PRIVACY.md).</summary>
+    /// <summary>The label says who checks, the line when it begins and what is sent to whom (PRIVACY.md): setup itself asks nobody.</summary>
     internal static SetupChoice NewVersions { get; } = new()
     {
-        Label = "Check for new versions",
-        Line = "GitHub sees your internet address at each check.",
+        Label = "Let Puddle Jumper check for new versions",
+        Line = "Once installed. GitHub sees your internet address.",
         Key = @"Software\SGC Labs\Puddle Jumper",
         Value = "CheckForNewVersions",
         OnArguments = "--check-for-new-versions=on",
