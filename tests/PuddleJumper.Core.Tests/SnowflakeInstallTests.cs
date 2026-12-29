@@ -410,6 +410,59 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
     }
 
+    /// <summary>The program writes its totals as it stops: those are carried over, unless they cannot be read then.</summary>
+    [Theory]
+    [InlineData("written", "{\"month\":43}")]
+    [InlineData("held", "{\"month\":41}")]
+    [InlineData("damaged", "{\"month\":41}")]
+    [InlineData("gone", "{\"month\":41}")]
+    public async Task WhatWasSharedUntilTheStopIsCarriedOver(string atTheStop, string carried)
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.Totals["state.json"] = MonthSoFar;
+        pc.Blocked = true;
+        pc.Stopped = () =>
+        {
+            pc.Totals["state.json"] = atTheStop == "damaged" ? [] : Encoding.ASCII.GetBytes("{\"month\":43}");
+            if (atTheStop == "gone") { pc.Totals.Clear(); }
+            if (atTheStop == "held") { pc.HeldFile = "totals"; }
+        };
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Contains("sc delete", pc.Log);
+        Assert.Equal(carried, Encoding.ASCII.GetString(pc.Totals["state.json"]));
+    }
+
+    [Fact]
+    public async Task TotalsFirstWrittenAtTheStopAreCarriedOverToo()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        (pc.Totals, pc.Blocked) = ([], true);
+        pc.Stopped = () => pc.Totals["state.json"] = MonthSoFar;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Contains("sc delete", pc.Log);
+        Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
+    }
+
+    /// <summary>What was kept for a remake that failed would take the place of the totals and settings of the months after it.</summary>
+    [Theory]
+    [InlineData("stop", false)]
+    [InlineData("delete", false)]
+    [InlineData("delete", true)]
+    public async Task ARemakeThatFailsWhileSharingStaysKeepsNoCopyOfItsOwn(string fails, bool fromAnEarlierRun)
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.Totals["state.json"] = MonthSoFar;
+        pc.Blocked = true;
+        byte[] earlier = new KeptSharing(pc.Settings(), 0, LimitLost: false, new Dictionary<string, byte[]>(pc.Totals)).ToBytes();
+        if (fromAnEarlierRun) { pc.SavedBeside = earlier; }
+        pc.FailCommand = fails;
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Contains("kept save", pc.Log);
+        Assert.NotNull(pc.ServiceState);
+        Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
+        Assert.Equal(fromAnEarlierRun, pc.SavedBeside is not null);   // an earlier run's may be all there is
+    }
+
     /// <summary>A folder in the stop's place is no stop that waits for the settings: nobody is told that they were reset.</summary>
     [Fact]
     public async Task AFolderInTheStopsPlaceBecomesAnOrdinaryStop()

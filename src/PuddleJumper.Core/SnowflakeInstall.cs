@@ -142,8 +142,8 @@ public sealed partial class SnowflakeInstall(
     private IEnumerable<ElevatedStep> MadeAgain(string? account, KeptSharing kept, ElevatedStep? clear = null)
     {
         IReadOnlyList<ElevatedStep> steps = setup.PlanForInstall(kept.Reader ?? account, stop, kept.Settings, kept.RateMbit,
-            kept.LimitLost ? ProxyStop.SettingsReset : null, kept.Totals.Count == 0 ? null : () => totals!.Put(root, kept.Totals),
-            saved is null ? null : new SnowflakeSetup.WhileMadeAgain(() => Save(kept), () => saved.Forget(root)), clear);
+            kept.LimitLost ? ProxyStop.SettingsReset : null, totals is null ? null : () => PutTotals(Latest(kept).Totals),
+            saved is null ? null : new SnowflakeSetup.WhileMadeAgain(() => Save(Latest(kept)), () => saved.Forget(root)), clear);
         // A folder of ours that is cleared does not come back either: what is kept of it waits for the next run.
         bool folder = files.Exists(root) && !files.LeftEmptyByAnother(root);
         // The step that leaves it stopped is the one that writes the word, so it is the one that says it.
@@ -201,9 +201,57 @@ public sealed partial class SnowflakeInstall(
     private async Task ClearForRemake(KeptSharing kept, CancellationToken ct)
     {
         await RemakeCheck(ct).ConfigureAwait(false);
+        bool fromEarlierRun = SavedBefore() is not null;
         Save(kept);
-        await ClearService(ct).ConfigureAwait(false);
+        try
+        {
+            await StopService(ct).ConfigureAwait(false);
+            if (!fromEarlierRun) { ReadTotalsAgain(kept); }   // an earlier run's may be all there is of them
+            await ClearService(ct).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            if (!fromEarlierRun) { ForgetIfSharingStays(); }
+            throw;
+        }
     }
+
+    /// <summary>
+    /// Sharing that is still whole goes on being used: what was kept of it would later take the place of newer totals and settings.
+    /// </summary>
+    private void ForgetIfSharingStays()
+    {
+        try
+        {
+            if (sc.Status(service) is not null) { saved?.Forget(root); }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { }   // the first error is told
+    }
+
+    private void PutTotals(IReadOnlyDictionary<string, byte[]> kept)
+    {
+        if (kept.Count != 0) { totals!.Put(root, kept); }
+    }
+
+    /// <summary>
+    /// Takes the totals the program wrote as it stopped in place of the ones the plan read. The plan's stay when a file is held, gone or
+    /// damaged now.
+    /// </summary>
+    private void ReadTotalsAgain(KeptSharing kept)
+    {
+        try
+        {
+            IReadOnlyDictionary<string, byte[]> now = KeptTotals();
+            if (!kept.Totals.Keys.All(name => now.TryGetValue(name, out byte[]? content) && content.Length != 0)) { return; }
+            _totalsAtTheStop = now;
+            Save(Latest(kept));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // the first ones are saved
+    }
+
+    private IReadOnlyDictionary<string, byte[]>? _totalsAtTheStop;
+
+    private KeptSharing Latest(KeptSharing kept) => _totalsAtTheStop is { } totalsNow ? kept with { Totals = totalsNow } : kept;
 
     /// <summary>
     /// What an earlier run kept and did not finish with, or null. One that cannot be read is <see cref="KeptSharing.Damaged"/>, never null.
@@ -334,10 +382,16 @@ public sealed partial class SnowflakeInstall(
         await ClearService(ct).ConfigureAwait(false);
     }
 
-    private async Task ClearService(CancellationToken ct)
+    private async Task StopService(CancellationToken ct)
     {
         SnowflakeService control = new(sc, delay);
         if (await control.StateAsync(service, ct).ConfigureAwait(false) is not "STOPPED") { await control.StopAsync(service, ct).ConfigureAwait(false); }
+    }
+
+    private async Task ClearService(CancellationToken ct)
+    {
+        await StopService(ct).ConfigureAwait(false);
+        SnowflakeService control = new(sc, delay);
         await control.DeleteAsync(service, ct).ConfigureAwait(false);
         _ = events.RemoveOwn(service);
     }
