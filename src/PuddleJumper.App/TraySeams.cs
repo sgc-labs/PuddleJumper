@@ -136,7 +136,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
             if (EmptyTakesNoticesOff) { Notify(string.Empty, string.Empty); }   // off the menu (Microsoft Learn, NOTIFYICONDATA)
             // A new right-click means the last menu is gone, even if its Closed event never came (IsOpen stuck true). Waiting entries go in
             // now, or a stale menu would keep the first ones for good.
-            if (_waiting is { } entries) { Apply(entries, force: true); }
+            // When they cannot be made, the last menu opens: it still has the way to close the app.
+            if (_waiting is { } entries) { _ = Try("the menu", () => Apply(entries, force: true)); }
         };
         // otherwise a notice goes with the icon; not before the menu is up, as the icon can have the keyboard
         _icon.TrayContextMenuOpen += (_, _) =>
@@ -144,10 +145,11 @@ internal sealed class ShellTrayIcon : ITrayIcon
             if (_noticed) { PutAgain(); }
         };
         _card = NewCard();
-        _icon.PreviewTrayToolTipOpen += (_, _) =>
+        _icon.PreviewTrayToolTipOpen += (_, e) =>
         {
-            _card.Content = CardNow();   // so it has the words, numbers and colours of that moment
-            TrayCardPlace.ClearOf(_icon.TrayIcon.Id, _card);
+            // so it has the words, numbers and colours of that moment
+            e.Handled = !Try("the card", () => _card.Content = CardNow());
+            if (!e.Handled) { TrayCardPlace.ClearOf(_icon.TrayIcon.Id, _card); }
         };
         // Queued after the application's own follower, which was started first and has put the new set in by then.
         _following = BrandTheme.FollowWhile(null, RefreshLook);
@@ -396,8 +398,6 @@ internal sealed class ShellTrayIcon : ITrayIcon
                 return;
             }
         }
-        if (_icon.ContextMenu is { } old) { old.Closed -= OnShownClosed; }
-        _waiting = null;
         ContextMenu menu = new();
         BrandWindow.Prepare(menu);   // a test has no application look
         menu.SetResourceReference(FrameworkElement.StyleProperty, MenuStyle);
@@ -420,6 +420,9 @@ internal sealed class ShellTrayIcon : ITrayIcon
             entry.Click += (_, _) => _choose(command);
             _ = menu.Items.Add(entry);
         }
+        // only now: entries that could not be made are tried again when the menu opens next
+        if (_icon.ContextMenu is { } old) { old.Closed -= OnShownClosed; }
+        _waiting = null;
         _icon.ContextMenu = menu;
     }
 
@@ -461,6 +464,18 @@ internal sealed class ShellTrayIcon : ITrayIcon
             _noticed = text.Length > 0;
         }
         catch (InvalidOperationException e) { Log("no notification: " + e.Message); }
+    }
+
+    // these run inside the package's window procedure, where the application's own handler does not see an error
+    private bool Try(string what, Action act)
+    {
+        try { act(); }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Log("the tray could not make " + what + ": " + e.Message);
+            return false;
+        }
+        return true;
     }
 
     /// <inheritdoc />

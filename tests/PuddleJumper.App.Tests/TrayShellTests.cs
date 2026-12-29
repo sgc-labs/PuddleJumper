@@ -196,6 +196,43 @@ public sealed class TrayShellTests
         Assert.False(Sta.Until(() => !ReferenceEquals(second, icon.Menu), TimeSpan.FromMilliseconds(300)));   // the old menu closing later does not swap the new one again
     });
 
+    /// <summary>The package raises these events inside Windows' call, where nothing else catches an error.</summary>
+    [Fact]
+    public void ACardOrMenuThatCannotBeMadeDoesNotEndTheApp() => Sta.Run(() =>
+    {
+        List<string> log = [];
+        using ShellTrayIcon icon = new() { Log = log.Add };
+        icon.SetState("Sharing", SummaryLevel.Good, [null!]);   // no number can be read from it
+        RoutedEventArgs card = new(TaskbarIcon.PreviewTrayToolTipOpenEvent);
+        icon.Taskbar.RaiseEvent(card);
+        Assert.True(card.Handled);   // no card, rather than an old one
+        Assert.StartsWith("the tray could not make the card: ", Assert.Single(log), StringComparison.Ordinal);
+        icon.SetState("Sharing", SummaryLevel.Good, null);
+        card = new(TaskbarIcon.PreviewTrayToolTipOpenEvent);
+        icon.Taskbar.RaiseEvent(card);
+        Assert.False(card.Handled);
+
+        log.Clear();
+        icon.SetMenu([new TrayMenuItem("Open", TrayCommand.Open), new TrayMenuItem("Close", TrayCommand.Exit)], _ => { });
+        ContextMenu first = icon.Menu!;
+        first.IsOpen = true;
+        try
+        {
+            Assert.True(first.IsOpen, "the menu did not open: nothing would wait");
+            TrayMenuItem?[] waiting = [null];
+            icon.SetMenu(waiting!, _ => { });
+            RoutedEventArgs menu = new(TaskbarIcon.PreviewTrayContextMenuOpenEvent);
+            icon.Taskbar.RaiseEvent(menu);
+            Assert.False(menu.Handled);
+            Assert.Same(first, icon.Menu);   // the last one opens: it can still close the app
+            Assert.StartsWith("the tray could not make the menu: ", Assert.Single(log), StringComparison.Ordinal);
+            waiting[0] = new TrayMenuItem("Stop", TrayCommand.Stop);
+            icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.PreviewTrayContextMenuOpenEvent));
+            Assert.Equal(["Stop"], icon.Menu!.Items.OfType<MenuItem>().Select(AutomationProperties.GetName));   // tried again
+        }
+        finally { first.IsOpen = false; }
+    });
+
     /// <summary>Every menu a state can bring: each letter once, and each on a letter of its entry's words.</summary>
     [Fact]
     public void NoTwoEntriesOfAMenuShareALetter()
