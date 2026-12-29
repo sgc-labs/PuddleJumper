@@ -1094,11 +1094,12 @@ public sealed class SnowflakeInstallTests
         Dictionary<string, byte[]> before = new(pc.Folder!);
         pc.HeldFile = held;
         ElevatedResult r = await RunAsync(pc);
-        Assert.Equal((false, ElevatedWhy.FileInUse), (r.Done, r.Why));   // "Wait a minute, then try again."
+        // "Wait a minute, then try again.", or, where a program of the service may be what holds it, everything undone and the same button
+        Assert.Equal((false, serviceThere ? ElevatedWhy.None : ElevatedWhy.FileInUse, true), (r.Done, r.Why, r.Undone));
         IReadOnlyList<ElevatedStep> planned = Install(pc).Plan(new Dictionary<string, JsonElement>());
         pc.HeldFile = null;   // let go between the plan and its steps: a plan made without it still clears nothing
         Assert.Equal(ElevatedWhy.FileInUse, (await Assert.ThrowsAsync<ElevatedRefusal>(() => planned[0].Do(CancellationToken.None))).Why);
-        Assert.Single(planned);
+        Assert.Equal(serviceThere ? 2 : 1, planned.Count);
         Assert.DoesNotContain("folder remove", pc.Log);
         Assert.DoesNotContain("sc delete", pc.Log);
         Assert.Equal(before, pc.Folder);

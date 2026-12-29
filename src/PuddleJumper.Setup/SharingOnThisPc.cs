@@ -37,6 +37,11 @@ internal enum SharingOnThisPc
     /// Jumper's.
     /// </summary>
     NotKnownOurs,
+
+    /// <summary>
+    /// Running though switched off, as a removal leaves it whose stop the sharing program did not obey: a restart of Windows ends it.
+    /// </summary>
+    DidNotClose,
 }
 
 /// <summary>
@@ -61,6 +66,7 @@ internal static class SharingService
     private const int StatusBytes = 28;   // SERVICE_STATUS: seven 32-bit numbers
     private const int Stopped = 1;   // SERVICE_STOPPED
     private const int Paused = 7;    // SERVICE_PAUSED
+    private const int Disabled = 4;   // SERVICE_DISABLED
 
     /// <summary>The state now. Never throws: anything Windows will not say is <see cref="SharingOnThisPc.Unknown"/>.</summary>
     internal static SharingOnThisPc Read()
@@ -75,7 +81,8 @@ internal static class SharingService
             if (service == IntPtr.Zero) { return Marshal.GetLastWin32Error() == ErrorServiceDoesNotExist ? SharingOnThisPc.None : SharingOnThisPc.Unknown; }
             byte[] status = new byte[StatusBytes];
             if (!NativeMethods.QueryServiceStatus(service, status)) { return SharingOnThisPc.Unknown; }
-            return Of(BitConverter.ToInt32(status, 4), RecordOf(Registry.LocalMachine));   // dwCurrentState
+            int state = BitConverter.ToInt32(status, 4);   // dwCurrentState
+            return Of(state, RecordOf(Registry.LocalMachine), IsSwitchedOff(Registry.LocalMachine));
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
         {
@@ -93,19 +100,28 @@ internal static class SharingService
     /// running.
     /// </summary>
     /// <param name="ours">Whether the service carries Puddle Jumper's record; without it nothing is said of who is being helped.</param>
-    internal static SharingOnThisPc Of(int state, bool ours) => !ours ? SharingOnThisPc.NotKnownOurs : state is Stopped or Paused ? SharingOnThisPc.Stopped : SharingOnThisPc.Running;
+    /// <param name="switchedOff">Whether Windows would not start it again.</param>
+    internal static SharingOnThisPc Of(int state, bool ours, bool switchedOff = false) => !ours ? SharingOnThisPc.NotKnownOurs
+        : state is Stopped or Paused ? SharingOnThisPc.Stopped
+        : switchedOff ? SharingOnThisPc.DidNotClose : SharingOnThisPc.Running;
 
     /// <summary>Whether the service's key under <paramref name="hive"/> says Puddle Jumper made it. False when it cannot be read.</summary>
-    internal static bool RecordOf(RegistryKey hive)
+    internal static bool RecordOf(RegistryKey hive) =>
+        ValueOf(hive, RecordName) is string app && string.Equals(app, RecordValue, StringComparison.Ordinal);
+
+    /// <summary>Whether the service's key under <paramref name="hive"/> says it is switched off. False when it cannot be read.</summary>
+    internal static bool IsSwitchedOff(RegistryKey hive) => ValueOf(hive, "Start") is Disabled;
+
+    private static object? ValueOf(RegistryKey hive, string value)
     {
         try
         {
             using RegistryKey? key = hive.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + Name);
-            return key?.GetValue(RecordName) is string app && string.Equals(app, RecordValue, StringComparison.Ordinal);
+            return key?.GetValue(value);
         }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
         {
-            return false;
+            return null;
         }
     }
 

@@ -77,10 +77,13 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// it.</item>
     /// <item><paramref name="clearService"/> takes away a service of ours that is made again, once every check that can refuse has
     /// passed.</item>
+    /// <item><paramref name="besideAnother"/> goes on beside another Snowflake proxy: for sharing of ours that was whole and is made
+    /// again.</item>
     /// </list>
     /// </summary>
     internal IReadOnlyList<ElevatedStep> PlanForInstall(string? readerSid, IProxyStop stop, SnowflakeSettings? keep = null, int? keepRateMbit = 0,
-        byte[]? stopContent = null, Action? putTotals = null, WhileMadeAgain? again = null, ElevatedStep? clearService = null)
+        byte[]? stopContent = null, Action? putTotals = null, WhileMadeAgain? again = null, ElevatedStep? clearService = null,
+        bool besideAnother = false)
     {
         ArgumentNullException.ThrowIfNull(stop);
         if (readerSid is not null) { _ = ServiceSddl.Trustee(readerSid); }   // throws for anything but a local or domain account
@@ -88,11 +91,14 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         settings = settings with { RateMbit = OldSpeedLimit.Lower(settings.RateMbit, Math.Clamp(keepRateMbit ?? 0, 0, SnowflakeProxy.MaxMbit)) };
         _ = SnowflakeConf.Write(settings);
         _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));
-        return new Run(this, readerSid, settings, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, stopContent ?? ProxyStop.NoTime, putTotals, again, LeavesLimit: keepRateMbit is null, clearService)).Steps();
+        return new Run(this, readerSid, settings, bridgeAccepted: false, notCheckedAccepted: false,
+            new ForInstall(stop, stopContent ?? ProxyStop.NoTime, putTotals, again, LeavesLimit: keepRateMbit is null, clearService, besideAnother)).Steps();
     }
 
     /// <summary>What a set-up by the setup program does differently (<see cref="PlanForInstall"/>).</summary>
-    private sealed record ForInstall(IProxyStop Stop, byte[] StopContent, Action? PutTotals, WhileMadeAgain? Again, bool LeavesLimit, ElevatedStep? ClearService);
+    private sealed record ForInstall(IProxyStop Stop, byte[] StopContent, Action? PutTotals, WhileMadeAgain? Again,
+        bool LeavesLimit, ElevatedStep? ClearService,
+        bool BesideAnother);
 
     /// <summary>What was kept of sharing that is made again, outside its folder while that is cleared.</summary>
     /// <param name="Save">Writes it; done again it writes the same.</param>
@@ -221,7 +227,10 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             TorYes needed = install is null ? TorOnPc.YesNeeded(tors) : TorYes.None;
             if (needed == TorYes.Bridge && !bridgeAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorBridgeFound); }
             if (needed == TorYes.NotChecked && !notCheckedAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorFoundNotChecked); }
-            if (proxies.Any(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase))) { throw new ElevatedRefusal(ElevatedWhy.OtherProxy); }
+            if (install?.BesideAnother != true && proxies.Any(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new ElevatedRefusal(ElevatedWhy.OtherProxy);
+            }
             foreach (TorService tor in tors) { taken.AddRange(TorOnPc.Ports(tor.Text)); }
             taken.AddRange(proxyPorts);
         }

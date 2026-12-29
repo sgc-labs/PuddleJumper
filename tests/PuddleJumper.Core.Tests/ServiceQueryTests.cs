@@ -109,6 +109,17 @@ public sealed class ServiceQueryTests
         Assert.Equal(key?.GetValue("ServiceSidType") is int and not 0, new WindowsServiceQuery().Config(service)!.HasIdentity);
     }
 
+    /// <summary>A program is ended by its number only where these two allow it, so they are read from real services of each kind.</summary>
+    [Fact]
+    public void WhetherAProcessIsTheServicesAloneIsAsWindowsSays()
+    {
+        WindowsServiceQuery query = new();
+        Assert.True(query.Status("SamSs")!.InSystemProcess);
+        Assert.False(query.Status("EventLog")!.InSystemProcess);
+        Assert.False(query.Config("SamSs")!.OwnProcess);
+        Assert.True(query.Config("msiserver")!.OwnProcess);
+    }
+
     [Fact]
     public void TheEventLogServiceIsRunningInItsOwnProcess()
     {

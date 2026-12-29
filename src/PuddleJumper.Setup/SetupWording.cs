@@ -249,6 +249,8 @@ internal static class SetupWording
 
     private const string Retry = "Restart this PC, then try again.";
 
+    private const string RestartThenRemove = "Sharing did not close. Choose Restart in Windows, then remove Puddle Jumper again.";
+
     private const string InstallAgain = "Restart this PC, then install Puddle Jumper again.";
 
     private const string GetIt = "Download it at github.com/sgc-labs/PuddleJumper/releases.";
@@ -295,6 +297,8 @@ internal static class SetupWording
     /// <param name="left">The files of sharing that are there as the page opens; null for none.</param>
     internal static SetupWords WordsFor(SharingOnThisPc before, SharingOnThisPc now, IReadOnlyList<string>? left = null)
     {
+        if (before == SharingOnThisPc.DidNotClose) { before = SharingOnThisPc.Running; }
+        if (now == SharingOnThisPc.DidNotClose) { return NotClosed(WordsFor(before, SharingOnThisPc.Running, left)); }
         SetupWords words = RemovalWords(Words, now);
         if (left is { Count: > 0 }) { words = WithLeftovers(words, before, now, left); }
         // read as a removal ends, it left the service
@@ -314,6 +318,14 @@ internal static class SetupWording
         return words with { Done = done };
 
         static SetupPage NotReady(SetupPage page) => page with { Line = "Sharing is not ready yet.", Facts = [ThenStart] };
+    }
+
+    private static SetupWords NotClosed(SetupWords words)
+    {
+        Dictionary<SetupJob, SetupPage> failed = words.Failed.ToDictionary(page => page.Key, page => page.Value);
+        SetupPage remove = failed[SetupJob.Remove];
+        failed[SetupJob.Remove] = remove with { Facts = [.. remove.Facts.Select(fact => fact == Retry ? RestartThenRemove : fact)] };
+        return words with { Failed = failed };
     }
 
     /// <summary>
@@ -346,7 +358,7 @@ internal static class SetupWording
     /// </summary>
     internal static SetupWords RemovalWords(SetupWords words, SharingOnThisPc sharing) => sharing switch
     {
-        SharingOnThisPc.Running => words,
+        SharingOnThisPc.Running or SharingOnThisPc.DidNotClose => words,
         SharingOnThisPc.Stopped => words with { Remove = words.Remove with { Line = OursGoes, Facts = [Deleted] } },
         SharingOnThisPc.None => words with
         {

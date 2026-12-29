@@ -230,7 +230,9 @@ public sealed class RealAboutProgressTests
                     Assert.False(ElevatedReasons.SaysMoreThanItsLine(why) && why != ElevatedWhy.None, reason);
                     Assert.Equal(why == ElevatedWhy.None ? reason : ElevatedReasons.OnShow(why), w.AHero.Line);
                     Assert.False(w.ASay.IsVisible);
-                    Assert.True(ElevatedProgressModel.Words(w.AHero.Line) <= ElevatedProgressModel.MostWordsOnShow);
+                    // the restart is what puts it right, so its sentence stays on show whole
+                    int most = reason == ElevatedRunner.DidNotClose ? 14 : ElevatedProgressModel.MostWordsOnShow;
+                    Assert.True(ElevatedProgressModel.Words(w.AHero.Line) <= most);
                 }
                 w.Close();
             }
@@ -410,6 +412,22 @@ public sealed class RealAboutProgressTests
         w.End(new ElevatedResult(false, ElevatedReasons.Say(ElevatedWhy.FirewallServiceStopped), Undone: true, ElevatedWhy.FirewallServiceStopped));
         return w;
     }
+
+    /// <summary>The old sharing program did not close: the whole sentence is on show, also at the biggest text size.</summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void ARunThatNeedsARestartIsDrawn(BrandMode mode) => Sta.Run(() =>
+    {
+        static ProgressWindow NotClosed()
+        {
+            ProgressWindow w = Working(RefusalFixes.StartSharing);
+            w.End(new ElevatedResult(false, ElevatedRunner.DidNotClose, Undone: true));
+            return w;
+        }
+        Scenes.Sheet(mode, "real-progress-restart", s => [Scenes.Cell(Shot(mode, NotClosed, scale: s))]);
+        using IDisposable size = TextScale.Force(225);
+        Scenes.Sheet(mode, "real-progress-restart-225", s => [Scenes.Cell(Shot(mode, NotClosed, scale: s))]);
+    });
 
     /// <summary>Start sharing refused because Windows Firewall is not running: closed, and with Learn more open.</summary>
     [Theory]

@@ -17,6 +17,9 @@ namespace PuddleJumper.Core;
 /// <param name="ProcessId">The service's process ID, or 0 when it has none.</param>
 public sealed record ServiceStatus(int State, int ProcessId)
 {
+    /// <summary>It runs in a process of Windows that must never end.</summary>
+    public bool InSystemProcess { get; init; }
+
     /// <summary>
     /// The state as sc.exe names it (RUNNING, STOPPED, PAUSED, START_PENDING...), or null for a number Windows does not document.
     /// </summary>
@@ -44,6 +47,9 @@ public sealed record ServiceConfig(string ImagePath, int StartCode, bool Delayed
     /// so a service without it cannot share: Windows Installer puts a service back that way when a removal is undone.
     /// </summary>
     public bool HasIdentity { get; init; } = true;
+
+    /// <summary>Set to run in a process of its own, not in one it shares with other services.</summary>
+    public bool OwnProcess { get; init; } = true;
 
     /// <summary>
     /// The start type as <c>sc config start=</c> takes it (auto, delayed-auto, demand, disabled), or null for a type this does not know.
@@ -76,6 +82,16 @@ public interface IServiceManager : IScRunner, IServiceQuery
 {
     /// <summary>True when Windows still knows the account by name: only then can somebody be told to sign in to it.</summary>
     bool KnowsAccount(string sid) => AppPeerRule.IsRealUser(sid);
+
+    /// <summary>
+    /// The service's own process, held (<see cref="ServiceProcessEnder.Hold"/>), or null when there is none to hold.
+    /// </summary>
+    IServiceProcess? HoldProcess(Func<int> number, bool mayEnd) => null;
+
+    /// <summary>
+    /// Ends what a stopped service left running (<see cref="ServiceProcessEnder.End"/>). False when something is still there.
+    /// </summary>
+    bool EndLeftOver(string name, string root, IServiceProcess? own) => true;
 }
 
 /// <summary>
@@ -86,6 +102,7 @@ public sealed class WindowsServiceManager : IServiceManager
 {
     private readonly ScExe _sc = new();
     private readonly WindowsServiceQuery _query = new();
+    private readonly ServiceProcessEnder _ender = new();
 
     /// <inheritdoc />
     public Task<ScResult> RunAsync(IReadOnlyList<string> args, CancellationToken cancel) => _sc.RunAsync(args, cancel);
@@ -95,6 +112,13 @@ public sealed class WindowsServiceManager : IServiceManager
 
     /// <inheritdoc />
     public ServiceConfig? Config(string name) => _query.Config(name);
+
+    /// <inheritdoc />
+    public IServiceProcess? HoldProcess(Func<int> number, bool mayEnd) => _ender.Hold(number, mayEnd);
+
+    /// <inheritdoc />
+    public bool EndLeftOver(string name, string root, IServiceProcess? own) =>
+        _ender.End(ServiceIdentity.Sid(name), root, Path.Join(root, ProxyStop.DataFolder), own);
 }
 
 /// <summary>
@@ -107,6 +131,7 @@ public sealed class WindowsServiceQuery : IServiceQuery
     private const uint ServiceQueryConfig = 0x0001;
     private const uint ServiceQueryStatus = 0x0004;
     private const uint ReadControl = 0x00020000;
+    private const uint ServiceWin32OwnProcess = 0x0010;
     private const int DaclSecurityInformation = 4;
     private const int ScStatusProcessInfo = 0;
     private const int ServiceConfigDelayedAutoStartInfo = 3;
@@ -124,7 +149,11 @@ public sealed class WindowsServiceQuery : IServiceQuery
         if (service is null) { return null; }
         byte[] buffer = new byte[StatusProcessBytes];
         if (!NativeMethods.QueryServiceStatusEx(service, ScStatusProcessInfo, buffer, buffer.Length, out _)) { throw new Win32Exception(Marshal.GetLastPInvokeError()); }
-        return new ServiceStatus(BitConverter.ToInt32(buffer, 4), BitConverter.ToInt32(buffer, 28));   // dwCurrentState, dwProcessId
+        // dwCurrentState, dwProcessId, dwServiceFlags
+        return new ServiceStatus(BitConverter.ToInt32(buffer, 4), BitConverter.ToInt32(buffer, 28))
+        {
+            InSystemProcess = BitConverter.ToInt32(buffer, 32) != 0,
+        };
     }
 
     /// <inheritdoc />
@@ -147,7 +176,11 @@ public sealed class WindowsServiceQuery : IServiceQuery
                 {
                     QueryServiceConfig config = Marshal.PtrToStructure<QueryServiceConfig>(buffer);
                     string image = config.BinaryPathName == IntPtr.Zero ? string.Empty : Marshal.PtrToStringUni(config.BinaryPathName) ?? string.Empty;
-                    return new ServiceConfig(image, (int)config.StartType, Delayed(service)) { HasIdentity = HasIdentity(service) };
+                    return new ServiceConfig(image, (int)config.StartType, Delayed(service))
+                    {
+                        HasIdentity = HasIdentity(service),
+                        OwnProcess = config.ServiceType == ServiceWin32OwnProcess,
+                    };
                 }
 
                 error = Marshal.GetLastPInvokeError();

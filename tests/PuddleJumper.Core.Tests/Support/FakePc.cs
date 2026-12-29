@@ -161,7 +161,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
         if (_unseen != 0 && --_unseen == 0) { ServiceState = _becomes; }
         if (_stopQueriesLeft != 0 && ServiceState is { } s && s.EndsWith("_PENDING", StringComparison.Ordinal) && --_stopQueriesLeft == 0) { ServiceState = _settlesTo; }   // a change that was sent finishes after the set number of questions
         if (_pauseQueriesLeft != 0 && ServiceState == "RUNNING" && --_pauseQueriesLeft == 0) { ServiceState = "PAUSED"; }   // a program that read the stop file shows as paused a moment after its start
-        return ServiceState is null ? null : new ServiceStatus(Code(ServiceState), ServiceState is "RUNNING" or "PAUSED" ? Pid : 0);
+        return ServiceState is null ? null : new ServiceStatus(Code(ServiceState), ServiceState is "STOPPED" ? 0 : Pid) { InSystemProcess = InSystemProcess };
     }
 
     /// <summary>The service has an identity of its own. Set-up gives it one after making it; a service Windows puts back has none.</summary>
@@ -171,7 +171,11 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     {
         Log.Add("service config");
         if (QueryRefused is { } refused) { throw new Win32Exception(refused); }
-        return ServiceState is null ? null : new ServiceConfig(ImagePath ?? string.Empty, StartCode(), StartType == "delayed-auto") { HasIdentity = HasIdentity };
+        return ServiceState is null ? null : new ServiceConfig(ImagePath ?? string.Empty, StartCode(), StartType == "delayed-auto")
+        {
+            HasIdentity = HasIdentity,
+            OwnProcess = !SharesProcess,
+        };
     }
 
     public Task<ScResult> RunAsync(IReadOnlyList<string> args, CancellationToken cancel)
@@ -234,6 +238,12 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 {
                     ServiceState = null;   // marked for deletion: it goes as it stops
                     return Task.FromResult(new ScResult(0, "stopped"));
+                }
+                if (ServiceState == "START_PENDING") { return Task.FromResult(new ScResult(1061, "The service cannot accept control messages.")); }
+                if (IgnoresStop)
+                {
+                    Settling("STOP_PENDING", 0, "STOPPED");
+                    return Task.FromResult(new ScResult(0, "stopping"));
                 }
                 ServiceState = StopTakesQueries > 0 ? "STOP_PENDING" : "STOPPED";
                 (_stopQueriesLeft, _settlesTo) = (StopTakesQueries, "STOPPED");

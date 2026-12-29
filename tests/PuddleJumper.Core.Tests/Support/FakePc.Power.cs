@@ -35,7 +35,7 @@ internal sealed partial class FakePc
     /// <summary>Windows starts the service when it is one that starts by itself, and the program shares, waits or gives up by what it finds, as the real one does.</summary>
     public void PowerBack()
     {
-        (Log.PowerGoesAfter, Log.PowerWent) = (null, false);
+        (Log.PowerGoesAfter, Log.PowerWent, IgnoresStop, DoesNotClose) = (null, false, false, false);   // what ran is gone
         if (ServiceState is null) { return; }
         ServiceState = "STOPPED";
         (_stopQueriesLeft, _pauseQueriesLeft, _unseen, _runsFrom) = (0, 0, 0, SnowflakeLayout.ExeName);

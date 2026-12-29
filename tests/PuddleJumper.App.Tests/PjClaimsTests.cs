@@ -166,6 +166,12 @@ public sealed partial class PjClaimsTests
         Assert.Contains("The network check runs when sharing starts and once a day. It sends your PC's network addresses to the Tor Project's server that matches people with volunteers, including the ones used only inside your home.", privacy, StringComparison.Ordinal);
         Assert.Contains("two files that are about 1.3 MB at most together", privacy, StringComparison.Ordinal);   // crashlog.go: 256 KB moved aside, the last 1 MB of each kept when scrubbed
         Assert.DoesNotContain("0.5 MB", privacy, StringComparison.Ordinal);
+        // the removal goes on past a helper that could not end it, and Windows then deletes the service, the only thing that starts it
+        Assert.Contains("the removal fails and Puddle Jumper stays: restart Windows, then remove it again. In rare cases the sharing program keeps running although Windows says it stopped. "
+            + "It then ends when Windows restarts, but its folder can stay.", privacy, StringComparison.Ordinal);
+        string package = Read("installer/Package.wxs");
+        Assert.Matches("PjRemoveSharingOnUninstall\"[^>]*Return=\"ignore\"", package);
+        Assert.Contains("<DeleteServices Condition=\"REMOVE=&quot;ALL&quot;", package, StringComparison.Ordinal);
         string readme = Readme;
         Assert.DoesNotContain("never run as an administrator", readme, StringComparison.Ordinal);
         Assert.Contains("A copy started with administrator rights tries to start itself again without them, unless UAC is off", readme, StringComparison.Ordinal);

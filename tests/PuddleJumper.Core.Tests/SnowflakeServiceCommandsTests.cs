@@ -193,6 +193,7 @@ public sealed class SnowflakeServiceCommandsTests
     public async Task AProxyThatWasPausedIsHeldPausedOrElseStopped(string? state, bool pauseNeverShows, bool paused, string? after)
     {
         FakePc pc = new() { ServiceState = state, PauseNeverShows = pauseNeverShows };
+        if (state == "START_PENDING") { pc.Settling(state, 3, "RUNNING"); }   // Windows takes no stop before it runs
         SnowflakeService service = new(pc, (_, _) => Task.CompletedTask);
         Assert.Equal(paused, await service.HoldPausedAsync("SgcSnowflake", CancellationToken.None));
         Assert.Equal(after, pc.ServiceState);

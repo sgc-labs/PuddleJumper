@@ -88,7 +88,9 @@ public sealed class SetupOptionsPicturesTests
             {
                 SetupWords words = PjSetup.SetupWording.WordsFor(PjSetup.SharingOnThisPc.Running, now);
                 foreach ((string name, SetupStep step, SetupJob job) in new[]
-                    { ("remove", SetupStep.Ready, SetupJob.Remove), ("installed", SetupStep.Done, SetupJob.Install), ("updated", SetupStep.Done, SetupJob.Update) })
+                    { ("remove", SetupStep.Ready, SetupJob.Remove), ("installed", SetupStep.Done, SetupJob.Install),
+                        ("updated", SetupStep.Done, SetupJob.Update),
+                        ("remove-failed", SetupStep.Failed, SetupJob.Remove) })
                 {
                     SetupWindow w = Open(PjSetup.SetupWording.Facts with { Words = words }, mode);
                     try

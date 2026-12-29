@@ -141,7 +141,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private Work _work = Work.Nothing;
         private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _renaming, _movedNew;
         private bool _recoverStart, _answered, _restore, _blockMade;
-        private bool _stopMade, _stopKept, _up;
+        private bool _stopMade, _stopKept, _up, _pending, _notClosed;
         private byte[]? _stopFound, _confBeforeLimit;
         private SpeedLimit? _limitTaken;
         private string _startType = "demand";
@@ -183,7 +183,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         {
             string? state = await SettledAsync(ct).ConfigureAwait(false);
             if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
-            if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
+            _pending = state.EndsWith("_PENDING", StringComparison.Ordinal);
             ServiceConfig? config = _service.Config(op.Service, ct);
             string? image = config?.ImagePath;
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
@@ -214,7 +214,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             {
                 _confProblem = KeptSharing.IsHeld(e) ? ElevatedWhy.FileInUse : ElevatedWhy.SettingsNotUsable;
             }
-            _wasPaused = state == "PAUSED";
+            _wasPaused = state is "PAUSED" or "PAUSE_PENDING";
             _up = state != "STOPPED";
             _stopFound = op.StopFile?.Read(op.Root);
             // Windows Firewall must answer before anything is changed, as in set-up: a stopped firewall then fails the run here, with
@@ -335,6 +335,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             }
             else if (SnowflakeLayout.IsPinned(inUse, op.PinnedSha256)) { _work = leftovers ? Work.Tidy : Work.Nothing; }
             else { _work = Work.Swap; }
+            // One that stays between two states may never come out of it: the swap ends it. Nothing else here would.
+            if (_pending && _work != Work.Swap) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
             // The earlier program still runs, moved aside by a run that was cut short: it is stopped and the new one started, which needs
             // what a swap needs.
             if (_work == Work.Swap || (_work == Work.Tidy && _up && op.Program.IsInUse(op.Root, SnowflakeLayout.OldExeName))) { RequireStartable(_up); }
@@ -403,9 +405,9 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             // a start, a stop or a pause still going on is waited for, as the settings change waits for it
             string? state = await SettledAsync(ct).ConfigureAwait(false);
             if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
-            if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
             if (state == "STOPPED")
             {
+                await StopAndEndAsync(ct).ConfigureAwait(false);   // one that was taken over may say so and run on
                 // Stays stopped, except after a run cut short between its renames, which stopped the service and never restarted it: it is
                 // started if the settings say sharing was on and the service is not disabled. With the program in place nothing shows a
                 // cut-short run, so a service stopped by hand stays stopped. A program that was missing is treated the same way once it is
@@ -413,10 +415,24 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
                 _recoverStart = install is null && _exeMissing && _current.Enabled && _startType != "disabled";
                 return;
             }
-            _wasPaused = state == "PAUSED";
+            _wasPaused = state is "PAUSED" or "PAUSE_PENDING";
             _stopTried = true;   // before the call: a stop that fails part-way is put back by starting it again
-            await _service.StopAsync(op.Service, ct).ConfigureAwait(false);
+            await StopAndEndAsync(ct).ConfigureAwait(false);
         }
+
+        private async Task StopAndEndAsync(CancellationToken ct)
+        {
+            try { await _service.StopAndEndAsync(op.Service, op.Root, IsOurs, SnowflakeService.StopSeconds, ct).ConfigureAwait(false); }
+            catch (ElevatedNotClosedException)
+            {
+                _notClosed = true;
+                throw;
+            }
+        }
+
+        // the record first: the program can hold the marker
+        private bool IsOurs() => (install?.Records?.ProvesPuddleJumper(op.Service) == true && !install.Records.NamesAnother(op.Service))
+            || SnowflakeLayout.IsPuddleJumpers(op.Files.CheckedMarker(op.Root), op.Service, install?.Records);
 
         /// <summary>
         /// Folders that named nobody are closed to everybody first, which is how a failed run leaves them, and only then opened to this
@@ -470,6 +486,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         {
             string? state = await SettledAsync(ct).ConfigureAwait(false);
             if (state is null) { return; }
+            // it never stopped, so there is nothing to put back
+            if (_notClosed && state == "STOP_PENDING") { return; }
             if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException($"{failure}: Windows did not finish stopping it."); }
             if (state == "STOPPED")
             {

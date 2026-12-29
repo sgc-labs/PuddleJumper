@@ -26,6 +26,14 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     /// <summary>How long a paused proxy has to show it is paused again.</summary>
     public const int PauseSeconds = 15;
 
+    /// <summary>How long sharing has to stop by itself before what is left of it is ended.</summary>
+    internal const int StopSeconds = 40;
+
+    /// <summary>The same at a removal, which Windows Installer waits for.</summary>
+    internal const int RemovalStopSeconds = 20;
+
+    private const int StopRounds = 3, StopAgainEvery = 10;
+
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
     private readonly TimeSpan _readLimit = readLimit ?? ReadLimit;
 
@@ -150,6 +158,76 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
+    /// Stops the service and ends what its program left running, however Windows shows the service: one that was taken over may not obey,
+    /// or say it has stopped and run on. What was started again meanwhile is stopped the same way. A missing service counts as stopped.
+    /// </summary>
+    /// <param name="name">The service.</param>
+    /// <param name="root">The sharing folder.</param>
+    /// <param name="ours">Asked just before anything is ended: whether the service is Puddle Jumper's.</param>
+    /// <param name="seconds">How long it has to stop by itself.</param>
+    /// <param name="cancel">Ends the waits.</param>
+    /// <exception cref="ElevatedNotClosedException">Something is still running.</exception>
+    /// <exception cref="ElevatedRefusal">The service is not provably Puddle Jumper's.</exception>
+    /// <exception cref="TimeoutException">Nothing is left, and Windows does not say the service has stopped.</exception>
+    internal async Task StopAndEndAsync(string name, string root, Func<bool> ours, int seconds, CancellationToken cancel)
+    {
+        for (int round = 0; round < StopRounds; round++)
+        {
+            using IServiceProcess? own = sc.HoldProcess(() => RunningProcessId(name, cancel), RunsOurProgramAlone(name, root, cancel));
+            await AskToStopAsync(name, seconds, cancel).ConfigureAwait(false);
+            if (await StateAsync(name, cancel).ConfigureAwait(false) is null) { return; }
+            if (!RunsOurProgram(Config(name, cancel), root) || !ours())
+            {
+                throw new ElevatedRefusal(ElevatedWhy.NotThisProxy);
+            }
+            if (!sc.EndLeftOver(name, root, own)) { throw new ElevatedNotClosedException(); }
+            if (await StateAsync(name, cancel).ConfigureAwait(false) is null or "STOPPED") { return; }
+        }
+        throw new TimeoutException($"Puddle Jumper ({name}) would not stop.");
+    }
+
+    private async Task AskToStopAsync(string name, int seconds, CancellationToken cancel)
+    {
+        bool asked = false;
+        for (int waited = 0; waited < seconds; waited++)
+        {
+            string? state = await StateAsync(name, cancel).ConfigureAwait(false);
+            if (state is null or "STOPPED") { return; }
+            // one that was still starting took no stop: it is asked as soon as it runs
+            bool firstChance = !asked && state is "RUNNING" or "PAUSED";
+            if (firstChance || (waited % StopAgainEvery == 0 && state != "STOP_PENDING"))
+            {
+                asked |= firstChance;
+                _ = await sc.RunAsync(SnowflakeServiceCommands.Stop(name), cancel).ConfigureAwait(false);
+            }
+            await _delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
+        }
+    }
+
+    private static bool RunsOurProgram(ServiceConfig? config, string root) =>
+        string.Equals(config?.ImagePath, SnowflakeLayout.ImagePath(root), StringComparison.Ordinal);
+
+    /// <summary>Whether its process may be ended by its number: it is set to run our program, in a process of its own.</summary>
+    private bool RunsOurProgramAlone(string name, string root, CancellationToken cancel) =>
+        Config(name, cancel) is { OwnProcess: true } config && RunsOurProgram(config, root);
+
+    /// <summary>
+    /// The number of the service's process, or 0 in any state in which Windows does not vouch for it (SERVICE_STATUS_PROCESS).
+    /// </summary>
+    private int RunningProcessId(string name, CancellationToken cancel)
+    {
+        string checkedName = SnowflakeServiceCommands.CheckedName(name);
+        try
+        {
+            ServiceStatus? now = Limited(() => sc.Status(checkedName), name, cancel);
+            return now is { InSystemProcess: false, StateName: "RUNNING" or "PAUSED" or "PAUSE_PENDING" or "CONTINUE_PENDING" }
+                ? now.ProcessId
+                : 0;
+        }
+        catch (Exception e) when (e is Win32Exception or TimeoutException) { return 0; }
+    }
+
+    /// <summary>
     /// Pauses the service again after a change that stopped and started it, then waits until Windows shows it paused. A service cannot be
     /// started paused, and a program from before the stop file kept a pause only in memory. A program that keeps the person's stop pauses
     /// by itself a moment after its start: one that already shows as paused is sent nothing, and a pause Windows refuses meanwhile is no
@@ -221,21 +299,25 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     /// is switched off before it is stopped, and stopped again once it is marked for deletion.
     /// </summary>
     /// <param name="name">The service.</param>
-    /// <param name="backIfItStays">True to have it start as it did before when it stays: where the app may stay too. Otherwise it stays
-    /// switched off.</param>
+    /// <param name="root">The sharing folder.</param>
+    /// <param name="ours">Whether the service is Puddle Jumper's (<see cref="StopAndEndAsync"/>).</param>
+    /// <param name="backIfItStays">True to have it start as it did before when it stays: where the app may stay too. Otherwise, and where
+    /// its program did not close, it stays switched off: a restart of Windows then ends it, and setup tells it by that.</param>
     /// <param name="cancel">Ends the waits.</param>
     /// <exception cref="InvalidOperationException">It would not stop, could not be deleted, or Windows would not say.</exception>
-    public async Task DeleteForGoodAsync(string name, bool backIfItStays, CancellationToken cancel)
+    internal async Task DeleteForGoodAsync(string name, string root, Func<bool> ours, bool backIfItStays, CancellationToken cancel)
     {
         string? was = Config(name, cancel)?.StartType;
         bool switchOff = was is not (null or "disabled");
         try
         {
             if (switchOff) { _ = await sc.RunAsync(SnowflakeServiceCommands.StartType(name, "disabled"), cancel).ConfigureAwait(false); }
+            await StopAndEndAsync(name, root, ours, RemovalStopSeconds, cancel).ConfigureAwait(false);
             await DeleteAsync(name, cancel).ConfigureAwait(false);
             await StopAsync(name, cancel).ConfigureAwait(false);   // returns at once when it is gone or stopped
         }
-        catch (Exception) when (switchOff && backIfItStays)   // also when Windows called the switch-off failed: it may have made it
+        // also when Windows called the switch-off failed: it may have made it
+        catch (Exception e) when (switchOff && backIfItStays && e is not ElevatedNotClosedException)
         {
             try { _ = await sc.RunAsync(SnowflakeServiceCommands.StartType(name, was!), CancellationToken.None).ConfigureAwait(false); }
             catch (Exception) { }   // the failure to tell of is the one above

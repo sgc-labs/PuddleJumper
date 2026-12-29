@@ -72,7 +72,7 @@ public sealed partial class SnowflakeInstall
             if (await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is not (null or "STOPPED"))
             {
                 _wasUp = true;   // on settings it read before they were damaged
-                await _service.StopAsync(op.Service, ct).ConfigureAwait(false);
+                await op.StopService(ct).ConfigureAwait(false);
             }
             if (_reset)
             {

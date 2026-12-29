@@ -102,7 +102,7 @@ public sealed partial class SnowflakeInstall(
         if (openSettings) { return update.PlanForInstall(account, records, onlyIfNobodyElse: true); }
         try { return PlanFor(account); }
         // Nothing is cleared while a file that would be kept is held: read as gone, it would be lost.
-        catch (IOException e) when (KeptSharing.IsHeld(e)) { return [new(OursStep, _ => throw new ElevatedRefusal(ElevatedWhy.FileInUse), Checks: true)]; }
+        catch (IOException e) when (KeptSharing.IsHeld(e)) { return HeldSteps(account); }
         // Nor while it is not known who sees the numbers and settings: another account would take their place.
         catch (RulesNotReadException e) { return [new(OursStep, _ => throw new InvalidOperationException(e.Message), Checks: true)]; }
     }
@@ -115,14 +115,17 @@ public sealed partial class SnowflakeInstall(
         if (folder && MustBeMadeAgain())
         {
             KeptSharing kept = ToKeep(serviceThere: true);
+            // sharing that was whole is not left broken because another app shares too
+            bool whole = !files.IsUnfinished(root) && SavedBefore() is null;
             return
             [
                 new(OursStep, RemakeCheck, Checks: true),
                 // The set-up clears the folder; a run cut short between the two leaves a folder of ours with no service, which the next run
                 // sets up again.
-                .. MadeAgain(account, kept, new(LeftoverStep, ct => ClearForRemake(kept, ct), Irreversible: true)),
+                .. MadeAgain(account, kept, new(LeftoverStep, ct => ClearForRemake(kept, ct), Irreversible: true), besideAnother: whole),
             ];
         }
+        if (folder) { LookForHeldFiles(); }
         if (folder) { return [.. byTheInstaller ? [] : Repairs(), .. update.PlanForInstall(byTheInstaller ? null : account, records)]; }
         if (!records.ProvesPuddleJumper(service)) { return [new(OursStep, NotOurs, Checks: true)]; }
         KeptSharing left = ToKeep(serviceThere: true);
@@ -134,16 +137,29 @@ public sealed partial class SnowflakeInstall(
         ];
     }
 
+    /// <summary>The files a run reads later and cannot do without, tried while it can still be planned without them.</summary>
+    /// <exception cref="IOException">Another program holds one just now (<see cref="KeptSharing.IsHeld"/>).</exception>
+    private void LookForHeldFiles()
+    {
+        foreach (Action read in (Action[])[() => stop.Read(root), () => conf.Read(root)])
+        {
+            try { read(); }
+            // the steps say what is wrong with it
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException && !KeptSharing.IsHeld(e)) { }
+        }
+    }
+
     /// <summary>
     /// The set-up, with what was kept of sharing that was there before. The person who saw its numbers and settings stays the one who does;
     /// <paramref name="account"/> is named only when there was none. The set-up runs <paramref name="clear"/> once nothing it looks at can
     /// refuse any more.
     /// </summary>
-    private IEnumerable<ElevatedStep> MadeAgain(string? account, KeptSharing kept, ElevatedStep? clear = null)
+    private IEnumerable<ElevatedStep> MadeAgain(string? account, KeptSharing kept, ElevatedStep? clear = null, bool besideAnother = false)
     {
         IReadOnlyList<ElevatedStep> steps = setup.PlanForInstall(kept.Reader ?? account, stop, kept.Settings, kept.RateMbit,
             kept.LimitLost ? ProxyStop.SettingsReset : null, totals is null ? null : () => PutTotals(Latest(kept).Totals),
-            saved is null ? null : new SnowflakeSetup.WhileMadeAgain(() => Save(Latest(kept)), () => saved.Forget(root)), clear);
+            saved is null ? null : new SnowflakeSetup.WhileMadeAgain(() => Save(Latest(kept)), () => saved.Forget(root)),
+            clear, besideAnother);
         // A folder of ours that is cleared does not come back either: what is kept of it waits for the next run.
         bool folder = files.Exists(root) && !files.LeftEmptyByAnother(root);
         // The step that leaves it stopped is the one that writes the word, so it is the one that says it.
@@ -382,11 +398,12 @@ public sealed partial class SnowflakeInstall(
         await ClearService(ct).ConfigureAwait(false);
     }
 
-    private async Task StopService(CancellationToken ct)
-    {
-        SnowflakeService control = new(sc, delay);
-        if (await control.StateAsync(service, ct).ConfigureAwait(false) is not "STOPPED") { await control.StopAsync(service, ct).ConfigureAwait(false); }
-    }
+    private Task StopService(CancellationToken ct) =>
+        Control().StopAndEndAsync(service, root, StillOurs, SnowflakeService.StopSeconds, ct);
+
+    private bool StillOurs() =>
+        !records.NamesAnother(service)
+        && (records.ProvesPuddleJumper(service) || SnowflakeLayout.MarkerProvesPuddleJumper(files.CheckedMarker(root), service));
 
     private async Task ClearService(CancellationToken ct)
     {

@@ -120,9 +120,18 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
 
         private async Task RemoveService(CancellationToken ct)
         {
-            if (_hasService) { await _service.DeleteForGoodAsync(remove.Service, backIfItStays: !remove._appCanGo, ct).ConfigureAwait(false); }
+            if (_hasService)
+            {
+                await _service.DeleteForGoodAsync(remove.Service, remove.Root, StillOurs, backIfItStays: !remove._appCanGo, ct)
+                    .ConfigureAwait(false);
+            }
             remove._appCanGo = true;
         }
+
+        private bool StillOurs() =>
+            remove.Records?.NamesAnother(remove.Service) != true
+            && (RecordSaysOurs
+                || (_hasRoot && SnowflakeLayout.MarkerProvesPuddleJumper(remove.Files.CheckedMarker(remove.Root), remove.Service)));
 
         private Task RemoveSource(CancellationToken ct)
         {

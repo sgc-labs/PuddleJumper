@@ -574,9 +574,9 @@ public sealed class SnowflakeUpdateTests
         Assert.Equal(ElevatedWhy.NoProxy, (await RunAsync(noProxy)).Why);
 
         FakePc busy = await WithOldProgramAsync();
+        busy.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes;   // nothing to replace, so nothing to end it for
         busy.Settling("START_PENDING", 0, "RUNNING");   // for longer than an update waits
         Assert.Equal(ElevatedWhy.ProxyBusy, (await RunAsync(busy)).Why);
-        Assert.NotEqual(FakePc.ExeBytes, busy.ProgramInUse);
 
         FakePc held = await WithOldProgramAsync();
         held.HeldFile = "marker";   // another program holds it just now
@@ -610,7 +610,6 @@ public sealed class SnowflakeUpdateTests
         {
             Assert.DoesNotContain(pc.Log, l => l is "sc stop" or "sc start" || l.StartsWith("program ", StringComparison.Ordinal));
         }
-        Assert.Equal(OldProgram, busy.ProgramInUse);
     }
 
     [Fact]

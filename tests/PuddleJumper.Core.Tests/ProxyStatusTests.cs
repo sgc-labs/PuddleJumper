@@ -233,6 +233,34 @@ public sealed class ProxyStatusTests
     }
 
     /// <summary>
+    /// Setup's update may have to leave an earlier program running that does not close. Whatever Windows then says of its service, the app
+    /// offers the run that ends it and puts the new one in: from the notice while sharing is on, else with Start sharing.
+    /// </summary>
+    [Theory]
+    [InlineData("answers", true)]
+    [InlineData("runs and does not answer", true)]
+    [InlineData("is still stopping", false)]
+    [InlineData("has stopped", false)]
+    [InlineData("is gone", false)]
+    public void AnEarlierProgramThatSetupCouldNotEndIsOfferedItsUpdate(string service, bool fromTheNotice)
+    {
+        ProxyStatus s = new() { MayControl = () => true };
+        switch (service)
+        {
+            case "answers": break;
+            case "runs and does not answer": s.NoteStopped(false); break;
+            case "is still stopping": s.NoteChanging(); break;
+            case "has stopped": s.NoteStopped(true); break;
+            default: s.NoteNotInstalled(); break;
+        }
+        _ = s.NoteProgram(SharingProgramState.UpdateReady);
+        ProxyView view = s.Show(service == "answers" ? Running() : null, T);
+        WindowNotices notices = NoticeRules.Pick(view.Summary, update: null, updated: null, s.RunsEarlierProgram);
+        Assert.Equal(fromTheNotice ? NoticeAction.UpdateSharing : null, notices.Notice?.First?.Does);
+        Assert.Equal(fromTheNotice ? ControlAction.Stop : ControlAction.PutRight, view.Action);
+    }
+
+    /// <summary>
     /// A program that read them earlier goes on with damaged settings, so nothing but the helper's own word leads to the run that writes
     /// them again.
     /// </summary>

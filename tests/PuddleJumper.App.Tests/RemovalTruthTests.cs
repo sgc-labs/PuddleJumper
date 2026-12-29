@@ -90,7 +90,9 @@ public sealed class RemovalTruthTests
         foreach (PjSetup.SharingOnThisPc sharing in Enum.GetValues<PjSetup.SharingOnThisPc>())
         {
             SetupPage page = PjSetup.SetupWording.WordsFor(sharing, sharing).Remove;
-            Assert.Equal(sharing is PjSetup.SharingOnThisPc.Running or PjSetup.SharingOnThisPc.Stopped, page.Facts.Contains(Goes));   // with no sharing on the PC there is nothing of it to delete
+            // with no sharing on the PC there is nothing of it to delete
+            bool there = sharing is PjSetup.SharingOnThisPc.Running or PjSetup.SharingOnThisPc.Stopped or PjSetup.SharingOnThisPc.DidNotClose;
+            Assert.Equal(there, page.Facts.Contains(Goes));
             Assert.Equal(sharing is PjSetup.SharingOnThisPc.Unknown or PjSetup.SharingOnThisPc.NotKnownOurs, page.Facts.Contains(GoesOfIt));   // sharing that may be another app's keeps its own
         }
     }
@@ -178,6 +180,39 @@ public sealed class RemovalTruthTests
     public void TheSetupTakesAPausedServiceForStoppedSharing(int state, string expected) => 
         Assert.Equal((expected, "NotKnownOurs"), (PjSetup.SharingService.Of(state, ours: true).ToString(), PjSetup.SharingService.Of(state, ours: false).ToString()));
 
+    /// <summary>A removal switches sharing off before it stops it, so one that runs on although switched off did not close.</summary>
+    [Theory]
+    [InlineData(1, "Stopped")]
+    [InlineData(3, "DidNotClose")]
+    [InlineData(4, "DidNotClose")]
+    [InlineData(7, "Stopped")]
+    public void TheSetupSeesSharingThatDidNotClose(int state, string expected)
+    {
+        Assert.Equal(expected, PjSetup.SharingService.Of(state, ours: true, switchedOff: true).ToString());
+        Assert.Equal("NotKnownOurs", PjSetup.SharingService.Of(state, ours: false, switchedOff: true).ToString());
+    }
+
+    /// <summary>Only the failed removal's page changes: it asks for a restart, as a shutdown can keep the program.</summary>
+    [Fact]
+    public void ARemovalWhoseSharingDidNotCloseAsksForARestart()
+    {
+        const string restart = "Sharing did not close. Choose Restart in Windows, then remove Puddle Jumper again.";
+        SetupWords running = PjSetup.SetupWording.WordsFor(PjSetup.SharingOnThisPc.Running, PjSetup.SharingOnThisPc.Running);
+        SetupWords open = PjSetup.SetupWording.WordsFor(PjSetup.SharingOnThisPc.Running, PjSetup.SharingOnThisPc.DidNotClose);
+        SetupPage before = running.Failed[SetupJob.Remove], after = open.Failed[SetupJob.Remove];
+        Assert.Equal([.. before.Facts.SkipLast(1), restart], after.Facts);
+        Assert.Equal(before with { Facts = after.Facts }, after);
+        foreach (SetupJob job in running.Failed.Keys.Where(job => job != SetupJob.Remove))
+        {
+            Assert.Equal(running.Failed[job], open.Failed[job]);
+        }
+        Assert.Equal(running.Remove, open.Remove);
+        // the next setup finds it as it was left
+        Assert.Equal(
+            PjSetup.SetupWording.WordsFor(PjSetup.SharingOnThisPc.Running, PjSetup.SharingOnThisPc.Stopped).Done[SetupJob.Update].Line,
+            PjSetup.SetupWording.WordsFor(PjSetup.SharingOnThisPc.DidNotClose, PjSetup.SharingOnThisPc.Stopped).Done[SetupJob.Update].Line);
+    }
+
     /// <summary>The setup reads the service the app runs, by the same name.</summary>
     [Fact]
     public void TheSetupReadsTheAppsSharingService()
@@ -264,6 +299,13 @@ public sealed class RemovalTruthTests
                 service.SetValue("SgcApp", value);
                 Assert.Equal(ours, PjSetup.SharingService.RecordOf(hive));
                 service.DeleteValue("SgcApp");
+            }
+            Assert.False(PjSetup.SharingService.IsSwitchedOff(hive));
+            foreach ((object value, bool off) in new (object, bool)[] { (2, false), (3, false), (4, true), ("4", false) })
+            {
+                service.SetValue("Start", value);
+                Assert.Equal(off, PjSetup.SharingService.IsSwitchedOff(hive));
+                service.DeleteValue("Start");
             }
         }
         finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(path); }
