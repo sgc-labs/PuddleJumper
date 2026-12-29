@@ -8,7 +8,7 @@ namespace PuddleJumper.Core;
 public static class SnowflakeOperations
 {
     /// <summary>The one sgc-snowflake.exe this version may install. Change it together with the program (snowflake\SHA256SUMS).</summary>
-    public const string PinnedExeSha256 = "0ec29448c0490841b1eba5c4aa1f1d370d8351b92ff41682994c5635bb68ff6c";
+    public const string PinnedExeSha256 = "c79c2c93eead692fb3e6bf2f88a98e9c005c61e580e733b3b1a3d25fef5bb957";
 
     /// <summary>
     /// Earlier programs that keep a stop through a restart. When the pin changes, the old pin goes in here in the same commit: a program
@@ -21,6 +21,7 @@ public static class SnowflakeOperations
         "84990f9999a3eeb52af0fba75268819759acbb45385c6df9f45e19ec743eb8b0",
         "d118a64777049f7a9f67a662f47ed78187bb474ffbc7acdd96fa8039aa6fa74a",
         "34186ec996a9e75e61911152ff68253569cd5e51d0a3e022f1ea93e31a8fe977",
+        "0ec29448c0490841b1eba5c4aa1f1d370d8351b92ff41682994c5635bb68ff6c",
     ];
 
     /// <summary>
