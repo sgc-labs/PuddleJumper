@@ -57,7 +57,7 @@ public sealed class FirstStartWordsTests
         Assert.Contains("They cannot reach your files.", more, StringComparison.Ordinal);
         Assert.Contains("Sharing carries on after a restart.", more, StringComparison.Ordinal);   // that it starts with Windows
         Assert.Contains("There is no data limit unless one is set in Settings.", more, StringComparison.Ordinal);
-        Assert.Contains("Puddle Jumper opens at sign-in, unless that is turned off.", more, StringComparison.Ordinal);
+        Assert.Contains("Puddle Jumper opens at sign-in unless turned off.", more, StringComparison.Ordinal);
         Assert.Equal(0, SnowflakeSettings.Default(SnowflakePorts.Lowest).CapGB);   // and that is what sharing starts with
         foreach (string word in Jargon)
         {
