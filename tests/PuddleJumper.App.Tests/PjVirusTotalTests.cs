@@ -33,10 +33,11 @@ public sealed class PjVirusTotalTests : IDisposable
     private const string StandIns = """
         $answers = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'answers.json') -Raw | ConvertFrom-Json
         $given = @{}
+        [Console]::InputEncoding = [Text.Encoding]::UTF8   # a UTF-8 console, where Windows PowerShell puts a byte order mark before what it pipes
         function Note($Text) { Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls.txt') -Value $Text }
         function Start-Sleep { }
         function curl.exe {
-            $null = @($input)
+            if (-not (@($input) | & "$env:SystemRoot\System32\findstr.exe" /b /c:x-apikey)) { Note 'THE KEY CAME WITH A MARK' }
             $name = @($args | Where-Object { "$_" -like 'file=@*' })[0] -replace '^.*[\\/]', ''
             Note "UPLOAD $name"
             '{"data":{"id":"new-' + $name + '"}}'
@@ -54,7 +55,9 @@ public sealed class PjVirusTotalTests : IDisposable
         }
         $paths = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'paths.txt'))
         & (Join-Path $PSScriptRoot 'script.ps1') -Path $paths -Version 9.9.9 @args
-        exit $LASTEXITCODE
+        $code = $LASTEXITCODE
+        if ([Console]::InputEncoding.GetPreamble().Length -ne 3) { Note 'THE CONSOLE WAS LEFT CHANGED' }
+        exit $code
         """;
 
     private static string Sha(string file) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(file)));   // each made-up file holds its own name
@@ -136,6 +139,27 @@ public sealed class PjVirusTotalTests : IDisposable
         (code, said, _) = Run([Page(Earlier, Results("undetected", "malicious", "failure"))]);
         Assert.True(code == 2, said);
         Assert.Contains("| 1 of 42 | Engine1: Bad.Thing |", Row(said), StringComparison.Ordinal);
+    }
+
+    /// <summary>PowerShell hands back an answer with an empty name as text. It counts all the same; one that is no answer stops the run.</summary>
+    [Fact]
+    public void AnAnswerWithAnEmptyNameIsRead()
+    {
+        (string call, object? body) = Page(Earlier, Results("undetected", "malicious"));
+        string text = JsonSerializer.Serialize(body);
+        string page = text[..^1] + """, "" : {"":1, "says":"{\"\":2,\"\":3}"}}""";
+
+        (int code, string said, _) = Run([(call, page)]);
+        Assert.True(code == 2, said);
+        Assert.Contains("| 1 of 42 | Engine1: Bad.Thing |", Row(said), StringComparison.Ordinal);
+
+        foreach (string unreadable in (string[])["<html>busy</html>", text[..^1], "[]", "7"])
+        {
+            (code, said, string[] calls) = Run([(call, unreadable)]);
+            Assert.True(code == 1, said);
+            Assert.Contains("could not be read", said, StringComparison.Ordinal);
+            Assert.Single(calls);   // and nothing is uploaded
+        }
     }
 
     /// <summary>VirusTotal can know of a file and hold no finished scan of it. It is uploaded, and nothing is reported until a scan of it has ended.</summary>
@@ -394,6 +418,26 @@ public sealed class PjVirusTotalTests : IDisposable
         Assert.True(code == 1, said);
         Assert.Empty(calls);
         File.SetAttributes(hidden, FileAttributes.Normal);
+    }
+
+    [Fact]
+    public void AnUploadFromAUtf8ConsoleGivesTheKeyWithoutAMark()
+    {
+        (int code, string said, string[] calls) = Run([Unknown(), Page(Now, Results()), Scan("completed", Now, Results())]);
+        Assert.True(code == 0, said);
+        Assert.Contains("UPLOAD " + First, calls);
+        Assert.DoesNotContain(calls, c => c.StartsWith("THE ", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(4, 0)]
+    [InlineData(5, 1)]
+    public void AnAnalysisThatIsNotThereYetIsAskedForAgain(int missing, int expected)
+    {
+        (string call, object? done) = Scan("completed", Now, Results());
+        (int code, string said, _) = Run([Unknown(), Page(Now, Results()), .. Enumerable.Repeat((call, (object?)null), missing), (call, done)]);
+        Assert.True(code == expected, said);
+        Assert.Equal(expected == 1, said.Contains("Not finished: VirusTotal answered 404, five times", StringComparison.Ordinal));
     }
 
     [Fact]

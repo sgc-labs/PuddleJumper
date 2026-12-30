@@ -48,19 +48,31 @@ function Wait-Turn {
     $script:last = [DateTime]::UtcNow
 }
 
+# An answer with a field whose name is empty comes back from Invoke-RestMethod as text, not parsed: the field gets a name, and it is parsed here.
+# In JSON only a name can be "" right after { or a comma with a colon behind it: a quote inside a text has a backslash.
+function Read-Answer($Answer, [string]$From) {
+    if ($Answer -is [string]) {
+        try { $Answer = [regex]::Replace($Answer, '(?<=[{,]\s*)""(?=\s*:)', '"(no name)"') | ConvertFrom-Json } catch { $Answer = $null }
+    }
+    if ($Answer -isnot [Management.Automation.PSCustomObject]) { throw "VirusTotal's answer to $From could not be read." }
+    return $Answer
+}
+
 # One request. Returns the parsed answer, or, only where the caller says it may be missing, $null for 404 (VirusTotal does not have it).
 # Anything else stops the script, naming the status, never the key.
 function Invoke-Vt([string]$Method, [string]$Uri, [string]$Body, [switch]$MayBeMissing) {
     Wait-Turn
+    $from = "$Method $(($Uri -split '\?')[0])"
     try {
-        if ($Body) { return Invoke-RestMethod -Method $Method -Uri $Uri -Headers @{ 'x-apikey' = $key } -ContentType 'application/json' -Body $Body -TimeoutSec 120 }
-        return Invoke-RestMethod -Method $Method -Uri $Uri -Headers @{ 'x-apikey' = $key } -TimeoutSec 120
+        $answer = if ($Body) { Invoke-RestMethod -Method $Method -Uri $Uri -Headers @{ 'x-apikey' = $key } -ContentType 'application/json' -Body $Body -TimeoutSec 120 }
+        else { Invoke-RestMethod -Method $Method -Uri $Uri -Headers @{ 'x-apikey' = $key } -TimeoutSec 120 }
     } catch {
         $code = 0
         if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
         if ($code -eq 404 -and $MayBeMissing) { return $null }
-        throw "VirusTotal answered $code to $Method $(($Uri -split '\?')[0])"
+        throw "VirusTotal answered $code to $from"
     }
+    return Read-Answer $answer $from
 }
 
 function Send-File([IO.FileInfo]$File) {
@@ -69,10 +81,24 @@ function Send-File([IO.FileInfo]$File) {
     Wait-Turn
     # The key goes to curl through its standard input (-H @- reads the header from there), never on its command line, which any program on this PC can read (#227).
     # No quotes inside file=@...: Windows PowerShell 5.1 drops them, and curl takes the spaces as they are.
-    $answer = "x-apikey: $key" | & curl.exe -sS --max-time 3600 -H '@-' -F "file=@$($File.FullName)" $url 2>&1 | Out-String
+    # From a UTF-8 console Windows PowerShell puts a byte order mark before the key, which VirusTotal refuses: not while curl reads it.
+    $was = [Console]::InputEncoding
+    try {
+        [Console]::InputEncoding = New-Object Text.UTF8Encoding $false
+        $answer = "x-apikey: $key" | & curl.exe -sS --max-time 3600 -H '@-' -F "file=@$($File.FullName)" $url 2>&1 | Out-String
+    } finally { [Console]::InputEncoding = $was }
     try { $parsed = $answer | ConvertFrom-Json } catch { $parsed = $null }
     if (-not $parsed -or -not $parsed.data.id) { throw "VirusTotal did not take $($File.Name): $($answer.Substring(0, [Math]::Min(200, $answer.Length)))" }
     return $parsed.data.id
+}
+
+# VirusTotal can answer 404 for an analysis it has only just made, so it is asked a few times (Wait-Turn is between them)
+function Get-Analysis([string]$Id) {
+    foreach ($try in 1..5) {
+        $answer = Invoke-Vt GET "$api/analyses/$Id" -MayBeMissing
+        if ($answer) { return $answer }
+    }
+    throw 'VirusTotal answered 404, five times, for an analysis it had just made.'
 }
 
 # The fewest engines whose answers make a scan: VirusTotal has about 70, and a file's page does not say whether the scan on it has ended
@@ -165,13 +191,13 @@ try {
     $late = @()
     foreach ($w in @($work | Where-Object Analysis)) {
         do {
-            $a = Invoke-Vt GET "$api/analyses/$($w.Analysis)"
+            $a = Get-Analysis $w.Analysis
             $status = $a.data.attributes.status
         } while ($status -ne 'completed' -and (Get-Date) -le $deadline)
         if ($status -eq 'completed') { Complete-Scan $w $a } else { $late += $w }
     }
     foreach ($w in $late) {
-        $a = Invoke-Vt GET "$api/analyses/$($w.Analysis)"   # once more: it may have ended while the others were waited for
+        $a = Get-Analysis $w.Analysis   # once more: it may have ended while the others were waited for
         $status = $a.data.attributes.status
         if ($status -eq 'completed') { Complete-Scan $w $a; continue }
         if ($w.Scan) { Add-Flags $w (Get-Flagged $w.Scan.Results) '' }
