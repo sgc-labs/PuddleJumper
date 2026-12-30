@@ -28,7 +28,7 @@ internal static class SetupWording
     /// <summary>
     /// Only as strong as the code: the sharing program passes data on to the Tor Project's Snowflake server and opens no files.
     /// </summary>
-    internal const string NoFiles = "They can see this PC's internet address. They cannot reach your files through Puddle\u00A0Jumper.";
+    internal const string NoFiles = "They see its internet address, not your files.";
 
     /// <summary>The last step of an install gets sharing ready and leaves it stopped (SnowflakeInstall).</summary>
     internal const string NothingYet = "Nothing is shared until you press Start sharing.";
@@ -79,12 +79,11 @@ internal static class SetupWording
         Checking = Page("Checking this PC…"),
         // Every account signed in at the PC may start and stop sharing (SnowflakeInstall gives the right).
         Install = Page("Install Puddle Jumper?", "",
-            [What, NoFiles, NothingYet],
+            [What, NoFiles],
             [
+                NothingYet,
                 "Every account on this PC can start and stop sharing.",
                 "It uses Snowflake, from the Tor Project, but is not made by the Tor Project.",
-                "Removing Puddle Jumper also removes the sharing it started.",
-                "It is free, open-source software.",
             ],
             "Install"),
         // "Was started", not "you started": another account may have started it. The last step puts the new sharing program in, which ends
@@ -300,7 +299,10 @@ internal static class SetupWording
         if (left is { Count: > 0 }) { words = WithLeftovers(words, before, now, left); }
         // read as a removal ends, it left the service
         else if (now == SharingOnThisPc.Running) { words = AtTheEnd(words, page => page with { Line = MayStillBeOn, Stays = true }); }
-        if (now is not (SharingOnThisPc.None or SharingOnThisPc.Stopped)) { words = words with { Install = words.Install with { Facts = [What, NoFiles] } }; }
+        if (now is not (SharingOnThisPc.None or SharingOnThisPc.Stopped))
+        {
+            words = words with { Install = words.Install with { LearnMore = [.. words.Install.LearnMore.Where(said => said != NothingYet)] } };
+        }
         Dictionary<SetupJob, SetupPage> done = words.Done.ToDictionary(page => page.Key, page => page.Value);
         done[SetupJob.Install] = now switch
         {

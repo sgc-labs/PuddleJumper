@@ -36,7 +36,7 @@ public sealed partial class PjSetupWordingTests
     public static TheoryData<SetupStep, SetupJob, SetupRefusal, int> Screens() => new()
     {
         { SetupStep.Checking, SetupJob.Install, SetupRefusal.None, 6 },
-        { SetupStep.Ready, SetupJob.Install, SetupRefusal.None, 43 },
+        { SetupStep.Ready, SetupJob.Install, SetupRefusal.None, 28 },
         { SetupStep.Ready, SetupJob.Update, SetupRefusal.None, 15 },
         { SetupStep.Ready, SetupJob.Repair, SetupRefusal.None, 19 },
         { SetupStep.Ready, SetupJob.Remove, SetupRefusal.None, 25 },
@@ -164,12 +164,12 @@ public sealed partial class PjSetupWordingTests
         {
             SetupPage install = PjSetup.SetupWording.WordsFor(sharing, sharing).Install;
             bool nothingShared = sharing is PjSetup.SharingOnThisPc.None or PjSetup.SharingOnThisPc.Stopped;
-            Assert.Equal(nothingShared ? W.Install.Facts : [PjSetup.SetupWording.What, PjSetup.SetupWording.NoFiles], install.Facts);
-            Assert.Equal(W.Install with { Facts = install.Facts }, install);
+            Assert.Equal(nothingShared ? W.Install.LearnMore : W.Install.LearnMore.Skip(1), install.LearnMore);
+            Assert.Equal(W.Install with { LearnMore = install.LearnMore }, install);
         }
         Assert.Equal("Open it to start sharing.", W.Done[SetupJob.Install].Line);
-        Assert.Contains(PjSetup.SetupWording.NothingYet, W.Install.Facts);
-        Assert.Contains("Every account on this PC can start and stop sharing.", W.Install.LearnMore[0], StringComparison.Ordinal);
+        Assert.Equal(PjSetup.SetupWording.NothingYet, W.Install.LearnMore[0]);
+        Assert.Contains("Every account on this PC can start and stop sharing.", W.Install.LearnMore[1], StringComparison.Ordinal);
         Assert.Contains("SetupWording.FactsFor(SharingService.Read(), SharingService.Read, SharingLeftovers.Read)", File.ReadAllText(Repo.File("src/PuddleJumper.Setup/Program.cs")), StringComparison.Ordinal);
         Assert.Contains("AccountCanApprove = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn()",
             File.ReadAllText(Repo.File("src/PuddleJumper.App/App.xaml.cs")), StringComparison.Ordinal);   // the app still asks, for what only an administrator can approve
@@ -390,7 +390,7 @@ public sealed partial class PjSetupWordingTests
         // who connects, and that they see this PC's address: the sentence before the first start, on the setup's first page too
         Assert.Contains(PjSetup.SetupWording.What, W.Install.Facts);
         Assert.StartsWith(PjSetup.SetupWording.What, PuddleJumper.Core.SnowflakeSummary.FirstStartLine, StringComparison.Ordinal);
-        Assert.StartsWith("They can see this PC's internet address.", PjSetup.SetupWording.NoFiles, StringComparison.Ordinal);
+        Assert.Equal("They see its internet address, not your files.", PjSetup.SetupWording.NoFiles);
         // whose Snowflake is and that the Tor Project did not make the app (DESIGN_SYSTEM.md section 11), as About's legal lines say it
         string tor = W.Install.LearnMore.Single(s => s.Contains("Tor Project", StringComparison.Ordinal));
         foreach (string said in new[] { tor, AboutWindow.SnowflakeText })
@@ -638,14 +638,16 @@ public sealed partial class PjSetupWordingTests
     }
 
     /// <summary>
-    /// Pages that read two ways, or said too little (sgc-labs/PuddleJumper#254): the install page says where sharing starts, and Learn more who it is installed for;
+    /// Pages that read two ways, or said too little (sgc-labs/PuddleJumper#254): the install page says who connects and what they see, and Learn more where sharing starts;
     /// the remove page says what happens to sharing and to anyone using it up front; the repair page says Puddle Jumper is installed; the 4.8 page says what 4.8 is.
     /// </summary>
     [Fact]
     public void ThePagesSayWhatTheyMeanAndWhereTheNextStepIs()
     {
-        Assert.Empty(W.Install.Line);   // the headline, then the three points: who it is installed for is behind Learn more
-        Assert.Contains("Nothing is shared until you press Start sharing.", W.Install.Facts);
+        Assert.Empty(W.Install.Line);
+        Assert.Equal(["People whose internet is censored will connect through this PC.", "They see its internet address, not your files."], W.Install.Facts);
+        Assert.Equal(["Nothing is shared until you press Start sharing.", "Every account on this PC can start and stop sharing.",
+            "It uses Snowflake, from the Tor Project, but is not made by the Tor Project."], W.Install.LearnMore);
 
         Assert.Equal("Sharing stops for good.", W.Remove.Line);
         Assert.Equal(["Settings, logs and totals are deleted.", "Anyone using it moves to another volunteer's computer."], W.Remove.Facts);   // the effect is on show, not behind Learn more
