@@ -234,6 +234,11 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 if (!PauseNeverShows) { ServiceState = "PAUSED"; }
                 return Task.FromResult(new ScResult(0, "paused"));
             case "stop":
+                if (NoAnswer is { } wait)
+                {
+                    wait();
+                    return Task.FromResult(new ScResult(-1, "sc.exe did not finish in time."));
+                }
                 if (_markedWhileRunning)
                 {
                     ServiceState = null;   // marked for deletion: it goes as it stops

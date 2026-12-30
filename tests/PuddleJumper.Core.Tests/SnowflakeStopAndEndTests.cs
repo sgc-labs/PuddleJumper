@@ -321,6 +321,42 @@ public sealed class SnowflakeStopAndEndTests
         Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
     }
 
+    /// <summary>
+    /// Windows holds sc.exe up while a program does not answer: that time counts, or a removal's would run out first. Under Windows
+    /// Installer the program cannot be ended: sharing then stays switched off, by which setup asks for a restart.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARemovalComesToAnEndInTimeWhenTheProgramDoesNotAnswer(bool canBeEnded)
+    {
+        FakePc pc = await SharingAsync();
+        pc.DoesNotClose = !canBeEnded;
+        TimeSpan now = TimeSpan.Zero;
+        pc.NoAnswer = () => now += SnowflakeService.ReadLimit;   // as long as sc.exe may take
+        pc.OnEnding = () => now += ServiceProcessEnder.Limit;
+        SnowflakeService service = new(pc, Wait, elapsed: () => now);
+        Task removal = service.DeleteForGoodAsync(Service, Root, () => true, backIfItStays: true, CancellationToken.None);
+        if (canBeEnded)
+        {
+            await removal;
+            Assert.Null(pc.ServiceState);
+        }
+        else
+        {
+            _ = await Assert.ThrowsAsync<ElevatedNotClosedException>(() => removal);
+            Assert.Equal(("RUNNING", "disabled"), (pc.ServiceState, pc.StartType));
+        }
+        Assert.Single(pc.Log, l => l == "sc stop");
+        Assert.InRange(now, TimeSpan.Zero, SnowflakeOperations.UninstallRemoval.Waits);
+
+        Task Wait(TimeSpan span, CancellationToken cancel)
+        {
+            now += span;
+            return now <= SnowflakeOperations.UninstallRemoval.Waits ? Task.CompletedTask : throw new TimeoutException();
+        }
+    }
+
     /// <summary>Another app's sharing refuses a new set-up, and does not leave whole sharing of ours broken.</summary>
     [Theory]
     [InlineData(true)]

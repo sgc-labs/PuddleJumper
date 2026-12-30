@@ -10,6 +10,9 @@ internal sealed partial class FakePc
     /// <summary>A stop is taken and never carried out, until the program is ended.</summary>
     public bool IgnoresStop { get; set; }
 
+    /// <summary>The program does not even answer a stop, until it is ended: done while sc.exe waits for it.</summary>
+    public Action? NoAnswer { get; set; }
+
     /// <summary>What is left running cannot be ended.</summary>
     public bool DoesNotClose { get; set; }
 
@@ -42,6 +45,7 @@ internal sealed partial class FakePc
         Ended.Add(_held);
         if (DoesNotClose) { return false; }
         if (IgnoresStop && ServiceState?.EndsWith("_PENDING", StringComparison.Ordinal) == true) { ServiceState = "STOPPED"; }
+        if (NoAnswer is not null) { (NoAnswer, ServiceState) = (null, "STOPPED"); }
         OnEnding?.Invoke();
         return true;
     }

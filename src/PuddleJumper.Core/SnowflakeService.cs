@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.ComponentModel;
+using System.Diagnostics;
 using Sgc.Core;
 
 namespace PuddleJumper.Core;
@@ -11,7 +12,9 @@ namespace PuddleJumper.Core;
 /// </summary>
 /// <param name="delay">Waits between checks.</param>
 /// <param name="readLimit"><see cref="ReadLimit"/> by default.</param>
-public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, CancellationToken, Task>? delay = null, TimeSpan? readLimit = null)
+/// <param name="elapsed">The time since any fixed moment.</param>
+public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, CancellationToken, Task>? delay = null,
+    TimeSpan? readLimit = null, Func<TimeSpan>? elapsed = null)
 {
     /// <summary>As long as one sc.exe run may take (<c>ScExe</c>).</summary>
     public static readonly TimeSpan ReadLimit = TimeSpan.FromSeconds(15);
@@ -35,6 +38,7 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
 
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
     private readonly TimeSpan _readLimit = readLimit ?? ReadLimit;
+    private readonly Func<TimeSpan> _elapsed = elapsed ?? (() => Stopwatch.GetElapsedTime(0));
 
     /// <summary>
     /// One read with a time limit, so that a hung service manager does not hold the helper and its run lock for good: Windows' service
@@ -177,16 +181,21 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     private async Task AskToStopAsync(string name, int seconds, CancellationToken cancel)
     {
         bool asked = false;
+        int askAgain = 0;
         for (int waited = 0; waited < seconds; waited++)
         {
             string? state = await StateAsync(name, cancel).ConfigureAwait(false);
             if (state is null or "STOPPED") { return; }
             // one that was still starting took no stop: it is asked as soon as it runs
             bool firstChance = !asked && state is "RUNNING" or "PAUSED";
-            if (firstChance || (waited % StopAgainEvery == 0 && state != "STOP_PENDING"))
+            if (firstChance || (waited >= askAgain && state != "STOP_PENDING"))
             {
                 asked |= firstChance;
+                TimeSpan before = _elapsed();
                 _ = await sc.RunAsync(SnowflakeServiceCommands.Stop(name), cancel).ConfigureAwait(false);
+                // a program that does not answer holds sc.exe up for all the time it may take, which counts too
+                waited += (int)(_elapsed() - before).TotalSeconds;
+                askAgain = waited + StopAgainEvery;
             }
             await _delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
         }
