@@ -271,6 +271,36 @@ public sealed class PageOpenerTests
         Assert.Equal([RefusalFixes.PageNotOpened.Statement], told);
     });
 
+    [Fact]
+    public void AnInstalledCopyIsHandedOverAtOnceOnTheWindowsThread() => Sta.Run(() =>
+    {
+        SlowWindows windows = new();
+        ElevatedFix copy = new(ElevatedFixKind.OpenInstalledCopy, "PuddleJumper.App.exe");
+        int handedOn = 0;
+        Task applied = RefusalFixes.ApplyAsync(copy, HandOver, _ => null, said => Assert.Fail(said.Statement), new PageOpener { Away = windows.Ask });
+        Assert.Equal((true, Environment.CurrentManagedThreadId, 0), (applied.IsCompletedSuccessfully, handedOn, windows.Asked));
+
+        bool HandOver(string target)
+        {
+            handedOn = Environment.CurrentManagedThreadId;
+            return target == copy.Target;
+        }
+    });
+
+    /// <summary>The other tests are answered at once (<see cref="TestInit"/>). This is what a person's window does.</summary>
+    [Fact]
+    public void WithoutAStandInAPageIsOpenedOffTheWindowsThread() => Sta.Run(() =>
+    {
+        Func<Func<bool>, Task<bool>>? standIn = PageOpener.TestAway;
+        PageOpener.TestAway = null;
+        try
+        {
+            int window = Environment.CurrentManagedThreadId;
+            Assert.True(new PageOpener().Away(() => Environment.CurrentManagedThreadId != window).GetAwaiter().GetResult());
+        }
+        finally { PageOpener.TestAway = standIn; }
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
