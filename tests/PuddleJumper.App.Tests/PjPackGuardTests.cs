@@ -499,6 +499,15 @@ public sealed class PjPackGuardTests : IDisposable
     public void ASetupProgramIsTakenOutWhenLookingAtItFails() =>
         Stopped(Pack(inspect: () => throw new InvalidOperationException("no answer")), "no answer", "scan", "build", "build", "build", "scan", "inspect");
 
+    [Fact]
+    public void ASetupProgramSomeoneElsePutOutIsLeftAlone()
+    {
+        (int exit, string said) = Pack(step => { Write(Put, "someone's"); return Builds(step); });
+        Assert.Equal(2, exit);
+        Assert.Contains(PackFacts.SetupName(Version) + " came into the output folder while this one was built", said, StringComparison.Ordinal);
+        Assert.Equal("someone's", File.ReadAllText(Put));
+    }
+
     // ---- a trial that stops ----
 
     [Theory]

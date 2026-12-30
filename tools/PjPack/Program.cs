@@ -137,7 +137,11 @@ public static class Program
         string? setup = DefenderScan.Fingerprint(built);
         if (Refused(Scanned(request, tools, "the setup program", built, "setup"))) { return false; }
         Directory.CreateDirectory(request.OutputDir);
-        putting();   // the output folder was empty: from here on, a file of this name there is this pack's
+        if (File.Exists(put))
+        {
+            return !Refused([$"{PackFacts.SetupName(request.Version)} came into the output folder while this one was built. It is not this pack's, and was left there: do not publish it."]);
+        }
+        putting();   // from here on, a file of this name there is this pack's
         File.Copy(built, put);
         if (setup is null || DefenderScan.Fingerprint(put) != setup)
         {
