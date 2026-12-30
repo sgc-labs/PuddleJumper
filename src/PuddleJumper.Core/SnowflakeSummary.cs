@@ -200,7 +200,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>The rest of what a person might refuse over. About answers more, under "Is it safe for me?".</summary>
     public const string FirstStartMore = "The Tor Project's servers see the address too. So do two run by Google and BlackBerry, which tell this PC its address.\r\n\r\n"
         + "What people send is encrypted: Puddle Jumper cannot read it. They cannot reach your files.\r\n\r\n"
-        + "Sharing carries on after a restart. There is no data limit unless you set one.\r\n\r\n"
+        + "Sharing carries on after a restart. There is no data limit unless one is set in Settings.\r\n\r\n"
         + "Puddle Jumper opens at sign-in, unless that is turned off.";
 
     /// <summary>Nobody has started sharing from this Windows account yet.</summary>
