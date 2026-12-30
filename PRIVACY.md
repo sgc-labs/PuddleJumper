@@ -53,7 +53,7 @@ It keeps no list of the people you help. It counts connections by country only w
 - Setup's own logs in your Temp folder. You can delete them.
 - What went to Windows' own event log.
 - Another account's choices, and its entry that opens Puddle Jumper at sign-in, if that account is not signed in at the time.
-- Where other accounts left the windows. Yours stays too if an IT tool, the built-in Administrator account or an administrator prompt removes Puddle Jumper, or if User Account Control is turned off. That is `windows.json`, and a setup file if an update was cut short. You can delete both.
+- Where other accounts left the windows. Yours can stay too: when an IT tool or an administrator prompt removes Puddle Jumper without asking anything, when a setup file run as administrator removes it, when the built-in Administrator account removes it, when User Account Control is turned off, or when the removal needs a restart. That is `windows.json`, and a setup file if an update was cut short. You can delete both.
 
 Both also leave sharing that another SGC Labs program set up. **That sharing can keep running.**
 

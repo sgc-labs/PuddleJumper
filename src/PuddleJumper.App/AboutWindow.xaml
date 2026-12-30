@@ -83,11 +83,11 @@
 
                     <shell:ButtonRow Centred="True" ClosedUp="True" Gap="24" Margin="0,8,0,0">
                         <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Link}" d:LinkSign.Kind="OpensOutside" Click="OnLicence"
-                                AutomationProperties.HelpText="Opens the GNU GPL, version 3 or later." />
+                                AutomationProperties.HelpText="Opens in another app." />
                         <Button x:Name="ASource" Content="Source code" Style="{DynamicResource Brand.Style.Button.Link}" d:LinkSign.Kind="OpensOutside" Click="OnSource"
                                 AutomationProperties.HelpText="Opens in your browser." />
                         <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Link}" d:LinkSign.Kind="OpensOutside" Click="OnNotices"
-                                AutomationProperties.HelpText="Opens the list of software it uses, with the licences." />
+                                AutomationProperties.HelpText="Opens in another app." />
                     </shell:ButtonRow>
 
                     <!-- The line under the two says what is true of both; what a press came to stands in its place. -->

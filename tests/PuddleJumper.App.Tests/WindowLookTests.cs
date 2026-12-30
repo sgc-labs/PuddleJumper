@@ -107,8 +107,7 @@ public sealed partial class WindowLookTests
     [Fact]
     public void NoWindowsXamlSetsAColourOrDimsAnythingItself()
     {
-        // A colour written into a window is a colour that high contrast cannot change. Windows' own colours come from the theme (and secondary
-        // text from SecondaryText, which is at full strength in high contrast).
+        // A colour written into a window is a colour that high contrast cannot change. Windows' own colours come from the theme.
         List<string> found = [];
         foreach (string file in Sources("*.xaml"))
         {
@@ -195,30 +194,12 @@ public sealed partial class WindowLookTests
         }
     });
 
-    // ---- text that is dimmed outside high contrast and never in it ----
-
     [Fact]
-    public void SecondaryTextDimsUnlessHighContrast() => Sta.Run(() =>
+    public void OnlyWindowsHighContrastSettingCounts()
     {
-        TextBlock note = new() { Text = "a note" };
-        SecondaryText.SetDim(note, true);
-        using (Contrast.Force(false))
-        {
-            Assert.Equal(0.75, note.Opacity);
-            Assert.Equal(0.75, SecondaryText.Opacity);
-            using (Contrast.Force(true))
-            {
-                Assert.Equal(1.0, note.Opacity);   // an element that is already on screen changes with the switch
-                Assert.Equal(1.0, SecondaryText.Opacity);
-            }
-            Assert.Equal(0.75, note.Opacity);
-        }
-        SecondaryText.SetDim(note, false);
-        Assert.Equal(1.0, note.Opacity);           // dropped: back to the normal opacity
-        Assert.False(SecondaryText.GetDim(note));
         Assert.True(Contrast.IsHighContrastSetting(new System.ComponentModel.PropertyChangedEventArgs(nameof(SystemParameters.HighContrast))));
         Assert.False(Contrast.IsHighContrastSetting(new System.ComponentModel.PropertyChangedEventArgs(nameof(SystemParameters.ClientAreaAnimation))));
-    });
+    }
 
     [Fact]
     public void HighContrastTextIsWindowsTextAndNotDimmed() => Sta.Run(() =>

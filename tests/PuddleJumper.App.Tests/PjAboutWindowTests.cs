@@ -465,8 +465,10 @@ public sealed class PjAboutWindowTests
         foreach (System.Windows.Controls.Button link in new[] { w.ALicence, w.ASource, w.ANotices, w.AAllChanges, w.ALegalFaq, w.AReportProblem })
         {
             Assert.Same(Resolved(w, "Brand.Style.Button.Link"), link.Style);
-            Assert.Equal(Sgc.Shell.Design.LinkSignKind.OpensOutside, Sgc.Shell.Design.LinkSign.GetKind(link));   // each opens in the browser
+            Assert.Equal(Sgc.Shell.Design.LinkSignKind.OpensOutside, Sgc.Shell.Design.LinkSign.GetKind(link));   // each opens outside the app
         }
+        Assert.Equal(["Opens in another app.", "Opens in your browser.", "Opens in another app."],
+            new[] { w.ALicence, w.ASource, w.ANotices }.Select(System.Windows.Automation.AutomationProperties.GetHelpText));
         // and so is any other way out of a part that opens: one kind of link looks one way
         foreach (FrameworkElement part in new[] { w.AAnswers, w.ANewsPart })
         {
