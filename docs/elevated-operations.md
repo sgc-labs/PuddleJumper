@@ -49,7 +49,7 @@ It looks at the PC and does the one thing that fits:
 - An empty folder that another account made under our name in `ProgramData` is replaced. One with anything in it is never touched.
 
 ### Replacing the sharing program
-An update brings a new `sgc-snowflake.exe`, and the one in use is a copy in `ProgramData\SGC Labs\Snowflake`. The copy that comes with the app must be the pinned one (`SnowflakeOperations.PinnedExeSha256`), in an install only administrators can change. It refuses while the service is starting or stopping. When the settings cannot be read, the installer's run leaves the old program and the settings as they are.
+An update brings a new `sgc-snowflake.exe`, and the one in use is a copy in `ProgramData\SGC Labs\Snowflake`. The copy that comes with the app must be the pinned one (`SnowflakeOperations.PinnedExeSha256`), in an install only administrators can change. A program that is still starting or stopping is waited for, and ended if it stays so. When the settings cannot be read, the installer's run leaves the old program and the settings as they are.
 
 1. The service is stopped. The people connected at that moment move to another volunteer.
 2. The new program is written beside the old one as `.new` and read back. The old one is renamed to `.old`, and the new one takes its name.
@@ -84,7 +84,7 @@ A `state.json` that the program cannot read stops it from starting, so totals ar
 ## Removal
 Only a complete removal of Puddle Jumper runs it, as SYSTEM, for whoever set sharing up. The MSI's rows are in [`packaging-puddle-jumper.md`](packaging-puddle-jumper.md), "Uninstall and the proxy".
 
-- After the checks above, the service is switched off, stopped and deleted. If it cannot be, nothing else is touched: with the folder gone and the service still there, any account could make that folder again and have the service run a program of its own. A service that carries the `SgcApp` value and cannot be deleted starts as before; one without it stays switched off.
+- After the checks above, the service is switched off, stopped and deleted. If it cannot be, nothing else is touched: with the folder gone and the service still there, any account could make that folder again and have the service run a program of its own. A service that carries the `SgcApp` value and cannot be deleted starts as before, unless its program did not close; then, as without the value, it stays switched off.
 - Once the service is gone, each of the rest is done whatever became of the one before: the folder, `Snowflake.kept`, the empty folder above it, the home network rule, the event log source when it is its own, and an earlier version's speed limit. In the folder `sgc-setup.txt` goes last, so a removal cut short leaves either that file or an empty folder, and the next one can finish.
 - The folder above stays when anything else is in it, when others can change it, or when it is a link. A rule for another program stays.
 - An empty folder with no `sgc-setup.txt` is taken only with the `SgcApp` proof on the service.
