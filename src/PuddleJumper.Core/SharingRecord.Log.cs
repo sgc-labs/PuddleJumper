@@ -126,7 +126,7 @@ public static partial class SharingRecord
         _ => null,
     };
 
-    [GeneratedRegex(@"^(?<at>[0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}) (?<msg>host: .*)\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<at>[0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}) (?<msg>.*)\z", RegexOptions.CultureInvariant)]
     private static partial Regex Stamped();
 
     [GeneratedRegex(@"^host: starting the proxy \(run [0-9]+, people at once [^()]*\)\z", RegexOptions.CultureInvariant)]

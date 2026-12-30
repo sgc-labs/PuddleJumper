@@ -94,7 +94,7 @@ public enum HostEvent
 /// <summary>Counts from the sharing program's fixed log lines. No log text is kept.</summary>
 public sealed record SharingLog
 {
-    /// <summary>The time of the oldest line read.</summary>
+    /// <summary>The time of the oldest line read, whoever wrote it.</summary>
     public DateTime? From { get; init; }
 
     /// <summary>

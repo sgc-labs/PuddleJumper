@@ -176,6 +176,29 @@ public sealed class SharingRecordTests
     }
 
     [Fact]
+    public void TheOldestLineIsTheOldestWhoeverWroteIt()
+    {
+        const string library = "2026/12/12 06:00:00 In the last 1h0m0s, there were 3 connections.";
+        SharingLog log = SharingRecord.Count(null, Bytes(Lines(library, "2026/12/12 07:00:01 host: paused")));
+        Assert.Equal(new DateTime(2026, 12, 12, 6, 0, 0, DateTimeKind.Utc), log.From);
+        Assert.Equal(HostEvent.Paused, log.Last?.Event);
+        SharingLog alone = SharingRecord.Count(null, Bytes(Lines(library)));
+        string text = SharingRecord.Section(new SharingFacts { WindowsSaid = true, LogState = SharingLogState.Read, Log = alone, CrashRecords = 0 });
+        Assert.Contains("  The oldest line kept is from 12 Dec 2026 06:00 UTC.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("The newest line", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AStartThatMayBeOneWithLogsOffIsNotSaidToBeOlderThanTheLog()
+    {
+        SharingLog log = SharingRecord.Count(null, Bytes(Lines(
+            "2026/12/12 08:00:00 host: logs are off: nothing more is written to the log or the crash log",
+            "2026/12/13 09:00:00 host: logs are on again")));
+        string text = SharingRecord.Section(new SharingFacts { WindowsSaid = true, LogState = SharingLogState.Read, Log = log, CrashRecords = 0 });
+        Assert.Contains("  It started before the oldest line kept, or while logs were off.", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheWholeSectionReadsInFixedWords()
     {
         SharingFacts facts = new()

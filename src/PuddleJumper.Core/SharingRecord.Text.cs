@@ -127,6 +127,7 @@ public static partial class SharingRecord
         // a program started while logs were off writes no first line, so the newest start in the log may not be the last one
         line(log.LastStart is { } start
             ? log.LogsOffSince ? $"  It last started at {Time(start)} or later." : $"  It last started {Time(start)}."
+            : log.LogsOffSince ? "  It started before the oldest line kept, or while logs were off."
             : "  It started before the oldest line kept.");
         line($"  Since then sharing started {Times(log.RunsStarted)}, was stopped {Times(log.RunsStopped)}, and stopped by itself with a problem {Times(log.RunsFailed)}.");
         if (log.LogsOffSince) { line("  Logs were off for part of that time, so some of it, a start included, may not be in the log."); }
