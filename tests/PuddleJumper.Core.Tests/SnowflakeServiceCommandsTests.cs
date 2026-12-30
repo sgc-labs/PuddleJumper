@@ -230,6 +230,23 @@ public sealed class SnowflakeServiceCommandsTests
         public ServiceConfig? Config(string name) => null;
     }
 
+    /// <summary>A program that keeps the person's stop pauses by itself as it starts, and refuses a pause sent meanwhile.</summary>
+    [Fact]
+    public async Task AProxyThatShowsPausedAMomentAfterAPauseWasRefusedIsNotAFailure()
+    {
+        FakePc pc = new() { ServiceState = "RUNNING", FailCommand = "pause" };
+        SnowflakeService service = new(pc, Moment);
+        await service.PauseAgainAsync("SgcSnowflake", CancellationToken.None);
+        Assert.Contains("sc pause", pc.Log);
+        Assert.Equal("PAUSED", pc.ServiceState);
+
+        Task Moment(TimeSpan span, CancellationToken cancel)
+        {
+            pc.ServiceState = "PAUSED";
+            return Task.CompletedTask;
+        }
+    }
+
     [Theory]
     [InlineData(SnowflakeService.MarkedForDeletion)]
     [InlineData(SnowflakeService.NotFound)]
