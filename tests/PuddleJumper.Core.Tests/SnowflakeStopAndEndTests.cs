@@ -301,6 +301,26 @@ public sealed class SnowflakeStopAndEndTests
         Assert.Equal((false, ElevatedRunner.DidNotClose, true), (r.Done, r.Reason, r.Undone));
     }
 
+    /// <summary>These steps cannot be undone, and pressing the button again would not close the program either.</summary>
+    [Theory]
+    [InlineData("damaged settings")]
+    [InlineData("a set-up cut short")]
+    public async Task ARepairWhoseProgramCannotBeEndedAsksForARestart(string found)
+    {
+        FakePc pc = await SharingAsync();
+        if (found == "damaged settings") { pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes("not settings"); }
+        else { pc.Unfinished = true; }
+        (pc.IgnoresStop, pc.DoesNotClose) = (true, true);
+        ElevatedResult r = await RunAsync(Install(pc));
+        Assert.Equal((false, ElevatedRunner.DidNotClose, false), (r.Done, r.Reason, r.Undone));
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.DoesNotContain("sc delete", pc.Log);
+        pc.PowerBack();   // the restart
+        ElevatedResult next = await RunAsync(Install(pc));
+        Assert.True(next.Done, next.Reason);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+    }
+
     /// <summary>Another app's sharing refuses a new set-up, and does not leave whole sharing of ours broken.</summary>
     [Theory]
     [InlineData(true)]

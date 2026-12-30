@@ -1043,6 +1043,7 @@ public sealed partial class MainWindowStatusTests
         data.Add(ElevatedRunner.CouldNotGoAhead, true);
         data.Add(ElevatedRunner.CouldNotFinish, false);
         data.Add(ElevatedRunner.DidNotClose, true);
+        data.Add(ElevatedRunner.DidNotClose, false);
         data.Add(ElevatedLauncher.NotProtected, true);
         data.Add(ElevatedLauncher.NotProtectedButInstalled, true);
         data.Add(ElevatedLauncher.NeedsAdministrator, true);
