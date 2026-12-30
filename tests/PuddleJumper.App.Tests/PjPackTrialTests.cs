@@ -19,15 +19,7 @@ public sealed class PjPackTrialTests : IDisposable
     public PjPackTrialTests()
     {
         string publish = Path.Join(_scratch, "publish");
-        foreach (string file in PackFacts.LayoutFiles)
-        {
-            string path = Path.Join(publish, file);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, path, overwrite: true); }
-            else if (file.EndsWith(".runtimeconfig.json", StringComparison.Ordinal)) { File.WriteAllText(path, FakeLayout.SelfContainedSettings()); }
-            else if (file.EndsWith(".deps.json", StringComparison.Ordinal)) { File.WriteAllText(path, FakeLayout.DependencyList(file[..^".deps.json".Length])); }
-            else { File.WriteAllText(path, "stand-in for " + file); }
-        }
+        FakeLayout.Publish(publish);
         _request = new PackRequest(CurrentVersion.Number, publish, Path.Join(_scratch, "out"), Path.Join(_scratch, "work"), Repo.Root);
     }
 

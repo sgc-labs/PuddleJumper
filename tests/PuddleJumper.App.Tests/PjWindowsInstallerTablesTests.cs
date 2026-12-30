@@ -91,6 +91,16 @@ public sealed class PjWindowsInstallerTablesTests : IDisposable
         Assert.Single(tables.Rows("Thing", "Key"));   // the failed question leaves it usable
     }
 
+    [Theory]
+    [InlineData("Thing` WHERE", "Key")]
+    [InlineData("Thing", "Key` FROM")]
+    [InlineData("", "Key")]
+    public void ANameThatIsNotPlainIsNotAsked(string table, string column)
+    {
+        using WindowsInstallerTables tables = new(Database(("a", "one")));
+        _ = Assert.Throws<ArgumentException>(() => tables.Rows(table, column));
+    }
+
     [Fact]
     public void ATableAnEmptyDatabaseHoldsWithNoRowsIsEmptyToo()
     {

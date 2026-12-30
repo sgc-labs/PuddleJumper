@@ -199,7 +199,7 @@ public static class Program
     /// Takes an MSI's files out into a folder with Windows Installer's administrative extraction (<c>msiexec /a</c>): it installs nothing and needs no
     /// administrator rights. The problem, or null.
     /// </summary>
-    private static string? TakeOutFiles(string msi, string into)
+    public static string? TakeOutFiles(string msi, string into, TimeSpan limit)
     {
         ProcessStartInfo start = new(Path.Join(Environment.SystemDirectory, "msiexec.exe"))
         {
@@ -208,10 +208,10 @@ public static class Program
             Arguments = $"/a \"{msi}\" /qn TARGETDIR=\"{into}\"",   // msiexec reads its own command line: PROPERTY="value", not a quoted whole
         };
         using Process process = Process.Start(start) ?? throw new InvalidOperationException("msiexec did not start.");
-        if (!process.WaitForExit(StepLimit))
+        if (!process.WaitForExit(limit))
         {
             process.Kill(entireProcessTree: true);
-            return $"msiexec /a did not end within {StepLimit.TotalMinutes:0} minutes.";
+            return $"msiexec /a did not end within {limit.TotalMinutes:0} minutes.";
         }
         return process.ExitCode == 0 ? null : $"msiexec /a ended with code {process.ExitCode}.";
     }
@@ -225,8 +225,12 @@ public static class Program
         return exit == 0 ? null : $"wix burn extract ended with code {exit}: {output.Trim()}";
     }
 
-    private static (int Exit, string Output) Run(string exe, IReadOnlyList<string> args, string folder, bool echo)
+    private static string? TakeOutFiles(string msi, string into) => TakeOutFiles(msi, into, StepLimit);
+
+    /// <summary>Runs a program to its end: its exit code, or -1 when it was ended at the limit, and what it said.</summary>
+    public static (int Exit, string Output) Run(string exe, IReadOnlyList<string> args, string folder, bool echo, TimeSpan? limit = null)
     {
+        ArgumentNullException.ThrowIfNull(args);
         ProcessStartInfo start = new(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = folder };
         foreach (string a in args) { start.ArgumentList.Add(a); }
         start.Environment["DOTNET_NOLOGO"] = "1";
@@ -248,7 +252,7 @@ public static class Program
         process.ErrorDataReceived += (_, e) => Take(e.Data);
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
-        if (!process.WaitForExit(StepLimit))
+        if (!process.WaitForExit(limit ?? StepLimit))
         {
             process.Kill(entireProcessTree: true);
             return (-1, captured.ToString());

@@ -24,16 +24,7 @@ public sealed class PjPackPlanTests : IDisposable
     private PackRequest Request(string name = "good", string? version = null)
     {
         string publish = Path.Join(_scratch, name, "publish");
-        foreach (string file in PackFacts.LayoutFiles)
-        {
-            string path = Path.Join(publish, file);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            // a program stands in as a copy of the app's own build, which has our version information
-            if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, path, overwrite: true); }   // two files' names can make the same folder
-            else if (file.EndsWith(".runtimeconfig.json", StringComparison.Ordinal)) { File.WriteAllText(path, FakeLayout.SelfContainedSettings()); }
-            else if (file.EndsWith(".deps.json", StringComparison.Ordinal)) { File.WriteAllText(path, FakeLayout.DependencyList(file[..^".deps.json".Length])); }
-            else { File.WriteAllText(path, "stand-in for " + file); }
-        }
+        FakeLayout.Publish(publish);
         return new PackRequest(version ?? CurrentVersion.Number, publish, Path.Join(_scratch, name, "releases"), Path.Join(_scratch, name, "work"), Repo.Root);
     }
 
@@ -553,6 +544,20 @@ public sealed class PjPackPlanTests : IDisposable
 /// </summary>
 internal static class FakeLayout
 {
+    /// <summary>Fills a folder with stand-ins for every file of the layout. A program is a copy of the app's own build, which has our version information.</summary>
+    public static void Publish(string folder)
+    {
+        foreach (string file in PackFacts.LayoutFiles)
+        {
+            string path = Path.Join(folder, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, path, overwrite: true); }
+            else if (file.EndsWith(".runtimeconfig.json", StringComparison.Ordinal)) { File.WriteAllText(path, SelfContainedSettings()); }
+            else if (file.EndsWith(".deps.json", StringComparison.Ordinal)) { File.WriteAllText(path, DependencyList(file[..^".deps.json".Length])); }
+            else { File.WriteAllText(path, "stand-in for " + file); }
+        }
+    }
+
     /// <summary>A self-contained program's runtime settings; <paramref name="hooks"/> is the JSON of System.StartupHookProvider.IsSupported, or null to leave it out.</summary>
     public static string SelfContainedSettings(string? hooks = "false") =>
         $$"""
@@ -1208,7 +1213,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     /// <summary>Stands in for <c>wix burn extract</c>: writes the manifest, the window and an MSI as WiX lays them out.</summary>
-    private static Func<string, string, string?> ReadBackAs(XDocument manifest, string? version = null, bool window = true, bool msi = true) => (_, into) =>
+    internal static Func<string, string, string?> ReadBackAs(XDocument manifest, string? version = null, bool window = true, bool msi = true) => (_, into) =>
     {
         version ??= CurrentVersion.Number;
         string ba = Path.Join(into, ReleaseInspector.ReadBackWindowFolder), container = Path.Join(into, ReleaseInspector.ReadBackPackageFolder);
@@ -1514,7 +1519,6 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains("Inspect(request, compare: false)", program, StringComparison.Ordinal);
         Assert.Contains("\"msiexec.exe\"", program, StringComparison.Ordinal);
         Assert.Contains("/a ", program, StringComparison.Ordinal);   // the administrative extraction, which installs nothing
-        Assert.Contains("process.WaitForExit(StepLimit)", program[program.IndexOf("TakeOutFiles(string msi", StringComparison.Ordinal)..], StringComparison.Ordinal);   // a stuck msiexec is stopped
         // PjPackDefenderTests: a setup program that did not pass is taken out again
     }
 
