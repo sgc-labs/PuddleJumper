@@ -373,11 +373,11 @@ public static class ReleaseInspector
             $"The MSI does not make exactly two shortcuts, \"{PackFacts.Title}\" to {PackFacts.MainExe}: one in the Start menu and one on the desktop.", problems);
         InspectDesktopShortcut(msi, shortcuts, problems);
 
-        string[][] upgrade = [.. msi.Rows("Upgrade", "UpgradeCode", "VersionMax", "ActionProperty")];
         string[][] sequence = [.. msi.Rows("InstallExecuteSequence", "Action", "Condition")];
-        bool replaces = upgrade.Any(u => string.Equals(u[0], PackFacts.MsiUpgradeCode, StringComparison.OrdinalIgnoreCase)) && sequence.Any(s => s[0] == "RemoveExistingProducts");
+        bool replaces = msi.Rows("Upgrade", "UpgradeCode", "VersionMin", "VersionMax", "Attributes", "Remove", "ActionProperty").Any(u => RemovesEveryOlderOne(u, version))
+            && sequence.Any(s => s[0] == "RemoveExistingProducts");
         report.Add($"A newer MSI replaces an older one: {(replaces ? "yes (it removes the old product first)" : "no")}.");
-        Expect(replaces, $"The MSI does not replace an older Puddle Jumper (no Upgrade row for {PackFacts.MsiUpgradeCode}, or no RemoveExistingProducts).", problems);
+        Expect(replaces, $"The MSI does not replace an older Puddle Jumper (no Upgrade row for {PackFacts.MsiUpgradeCode} that removes every version below {version}, or no RemoveExistingProducts).", problems);
         // The 0.8.0 beta came from Velopack under an upgrade code of its own (docs\decisions.md): one row that removes every version of it, the way
         // an older Puddle Jumper is removed (not detect-only, no highest version, the whole product), so 0.9.0 installs over the beta (Microsoft Learn, "Upgrade table").
         string[][] beta = [.. msi.Rows("Upgrade", "UpgradeCode", "VersionMin", "VersionMax", "Attributes", "Remove", "ActionProperty").Where(u => string.Equals(u[0], PackFacts.BetaUpgradeCode, StringComparison.OrdinalIgnoreCase))];
@@ -463,6 +463,16 @@ public static class ReleaseInspector
 
     // the Upgrade table's attribute bits (Microsoft Learn, "Upgrade table"): msidbUpgradeAttributesOnlyDetect and msidbUpgradeAttributesVersionMinInclusive
     private const int UpgradeOnlyDetect = 0x2, UpgradeVersionMinInclusive = 0x100;
+
+    // the other row with this upgrade code only looks for a newer version
+    private static bool RemovesEveryOlderOne(string[] row, string version) =>
+        string.Equals(row[0], PackFacts.MsiUpgradeCode, StringComparison.OrdinalIgnoreCase)
+        && row[1].Length == 0
+        && row[2] == version
+        && int.TryParse(row[3], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int attributes)
+        && (attributes & UpgradeOnlyDetect) == 0
+        && row[4].Length == 0
+        && row[5].Length > 0;
 
     private static void Expect(bool holds, string problem, List<string> problems)
     {

@@ -673,8 +673,8 @@ internal sealed class FakeMsi : IMsiTables
         msi.Add("AppSearch", ("Property", "DESKTOPSHORTCUT"), ("Signature_", "DesktopShortcutKept"));
         msi.Add("RegLocator", ("Signature_", "DesktopShortcutKept"), ("Root", "2"), ("Key", @"Software\SGC Labs\PuddleJumper"), ("Name", "DesktopShortcut"), ("Type", "18"));
         msi.Add("Registry", ("Root", "-1"), ("Key", @"Software\SGC Labs\PuddleJumper"));
-        msi.Add("Upgrade", ("UpgradeCode", PackFacts.MsiUpgradeCode), ("VersionMax", version), ("ActionProperty", "WIX_UPGRADE_DETECTED"));
-        msi.Add("Upgrade", ("UpgradeCode", PackFacts.MsiUpgradeCode), ("VersionMax", ""), ("ActionProperty", "WIX_DOWNGRADE_DETECTED"));
+        msi.Add("Upgrade", ("UpgradeCode", PackFacts.MsiUpgradeCode), ("VersionMin", ""), ("VersionMax", version), ("Attributes", "1"), ("Remove", ""), ("ActionProperty", "WIX_UPGRADE_DETECTED"));
+        msi.Add("Upgrade", ("UpgradeCode", PackFacts.MsiUpgradeCode), ("VersionMin", version), ("VersionMax", ""), ("Attributes", "2"), ("Remove", ""), ("ActionProperty", "WIX_DOWNGRADE_DETECTED"));
         msi.Add("Upgrade", ("UpgradeCode", PackFacts.BetaUpgradeCode), ("VersionMin", "0.0.0"), ("VersionMax", ""), ("Attributes", "256"), ("Remove", ""), ("ActionProperty", "PJBETAFOUND"));
         msi.Add("CustomAction", ("Action", UninstallRemoval.ActionName), ("Type", UninstallRemoval.ActionType.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Source", "HelperExe"), ("Target", UninstallRemoval.ActionTarget));
         msi.Add("CustomAction", ("Action", InstallReady.ActionName), ("Type", "3666"), ("Source", "HelperExe"), ("Target", "--ready-for-install [UserSID]"));
@@ -976,6 +976,25 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains(MsiProblems(FakeMsi.Real().Set("Upgrade", "ActionProperty", "PJBETAFOUND", "VersionMin", "0.8.0")), p => p.Contains("0.8.0 beta", StringComparison.Ordinal));
         Assert.Contains(MsiProblems(FakeMsi.Real().Set("Upgrade", "ActionProperty", "PJBETAFOUND", "Remove", "Main")), p => p.Contains("0.8.0 beta", StringComparison.Ordinal));
         Assert.Contains(MsiProblems(FakeMsi.Real().Set("Upgrade", "ActionProperty", "PJBETAFOUND", "ActionProperty", "")), p => p.Contains("0.8.0 beta", StringComparison.Ordinal));
+    }
+
+    /// <summary>The row that only looks for a newer version has the same upgrade code, and replaces nothing.</summary>
+    [Theory]
+    [InlineData("UpgradeCode", PackFacts.BetaUpgradeCode)]
+    [InlineData("VersionMin", "0.9.0")]
+    [InlineData("VersionMax", "")]
+    [InlineData("VersionMax", "0.8.0")]
+    [InlineData("Attributes", "3")]
+    [InlineData("Attributes", "")]
+    [InlineData("Remove", "Main")]
+    [InlineData("ActionProperty", "")]
+    public void AnMsiThatDoesNotRemoveEveryOlderVersionIsAProblem(string column, string value)
+    {
+        Assert.DoesNotContain(MsiProblems(FakeMsi.Real()), p => p.Contains("does not replace an older", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Upgrade", "ActionProperty", "WIX_UPGRADE_DETECTED", column, value)),
+            p => p.Contains("does not replace an older", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Without("Upgrade", "ActionProperty", "WIX_UPGRADE_DETECTED")),
+            p => p.Contains("does not replace an older", StringComparison.Ordinal));
     }
 
     [Fact]
