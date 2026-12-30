@@ -54,22 +54,31 @@ public static class CountryNames
     /// <summary>
     /// Where connections came from, in one sentence; empty when none have ended. The counts are connections, not people. The sharing
     /// program keeps them in memory (a restart of the PC or an update ends them, a stop does not), so the sentence names no time but
-    /// "recent". Unknown countries are always stated separately.
+    /// "recent". Unknown countries are always stated separately. The biggest are named only when all are, or when more than half of
+    /// all connections came from them.
     /// </summary>
     public static string Sentence(IReadOnlyList<CountryCount> counts)
     {
         ArgumentNullException.ThrowIfNull(counts);
-        List<CountryCount> known = [.. counts.Where(c => c.Code != Unknown && c.Connections > 0)];
-        bool unknown = counts.Any(c => c.Code == Unknown && c.Connections > 0);
+        List<CountryCount> some = [.. counts.Where(c => c.Connections > 0)];
+        // by name, not by code: the lists have two codes for the United Kingdom
+        List<(string Name, double Connections)> known = [.. some.Where(c => c.Code != Unknown)
+            .GroupBy(c => Name(c.Code), StringComparer.Ordinal)
+            .Select(g => (Name: g.Key, Connections: g.Sum(c => (double)c.Connections)))
+            .OrderByDescending(c => c.Connections)
+            .ThenBy(c => c.Name, StringComparer.Ordinal)];
+        bool unknown = some.Any(c => c.Code == Unknown);
         if (known.Count == 0 && !unknown) { return string.Empty; }
         const string Since = "Recent connections came from ";
         if (known.Count == 0) { return "The countries people connected from are not known."; }
-        List<string> top = [.. known.OrderByDescending(c => c.Connections).ThenBy(c => Name(c.Code), StringComparer.Ordinal).Take(MaxNamed).Select(c => Name(c.Code))];
+        List<string> top = [.. known.Take(MaxNamed).Select(c => c.Name)];
+        bool most = known.Take(MaxNamed).Sum(c => c.Connections) * 2 > some.Sum(c => (double)c.Connections);
         string where = known.Count switch
         {
             1 => "1 country: " + top[0] + ".",
             _ when known.Count <= MaxNamed => string.Create(CultureInfo.CurrentCulture, $"{known.Count} countries: {Join(top)}."),
-            _ => string.Create(CultureInfo.CurrentCulture, $"{known.Count} countries, most from {Join(top)}."),
+            _ when most => string.Create(CultureInfo.CurrentCulture, $"{known.Count} countries, most from {Join(top)}."),
+            _ => string.Create(CultureInfo.CurrentCulture, $"{known.Count} countries."),
         };
         return Since + where + (unknown ? " Some came from " + UnknownText + "." : string.Empty);
     }

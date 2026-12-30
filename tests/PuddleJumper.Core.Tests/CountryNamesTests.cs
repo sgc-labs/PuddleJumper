@@ -99,6 +99,26 @@ public sealed class CountryNamesTests
     public void TiedCountsAreOrderedByNameForAStableSentence() =>
         Assert.Equal("Recent connections came from 5 countries, most from China, Egypt and Iran.", CountryNames.Sentence([C("IR", 2), C("EG", 2), C("CN", 2), C("RU", 1), C("TM", 1)]));
 
+    [Theory]
+    [InlineData(3, 0, true)]
+    [InlineData(4, 0, false)]    // half is not most
+    [InlineData(3, 1, false)]    // nor is it when the rest came from places that are not known
+    public void TheBiggestAreNamedOnlyWhenMostCameFromThem(int others, long notKnown, bool named)
+    {
+        List<CountryCount> counts = [C("IR", 2), C("RU", 1), C("CN", 1), .. Others.Take(others).Select(c => C(c, 1)), C("??", notKnown)];
+        string s = CountryNames.Sentence(counts);
+        string end = notKnown > 0 ? " Some came from places that are not known." : string.Empty;
+        Assert.Equal($"Recent connections came from {others + 3} countries" + (named ? ", most from Iran, Belarus and China." : ".") + end, s);
+    }
+
+    [Fact]
+    public void TwoCodesForOneCountryAreOneCountry()
+    {
+        Assert.Equal("Recent connections came from 1 country: the United Kingdom.", CountryNames.Sentence([C("GB", 3), C("UK", 1)]));
+        Assert.Equal("Recent connections came from 2 countries: the United Kingdom and Iran.",
+            CountryNames.Sentence([C("GB", 3), C("IR", 4), C("UK", 2)]));
+    }
+
     [Fact]
     public void UnknownPlacesAreSaidButNotCounted()
     {
@@ -109,7 +129,7 @@ public sealed class CountryNamesTests
     [Fact]
     public void UnknownIsNeverInTheTopThree()
     {
-        string s = CountryNames.Sentence([C("??", 500), C("IR", 3), C("RU", 2), C("CN", 1), C("EG", 1)]);
+        string s = CountryNames.Sentence([C("??", 4), C("IR", 3), C("RU", 2), C("CN", 1), C("EG", 1)]);
         Assert.Contains("4 countries, most from Iran, Russia and China", s, StringComparison.Ordinal);
         Assert.EndsWith("Some came from places that are not known.", s, StringComparison.Ordinal);
     }
