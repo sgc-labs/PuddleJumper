@@ -66,9 +66,6 @@ public partial class MainWindow
         _ = CheckSharingAsync();   // an update brings a newer sharing program with it
     }
 
-    /// <summary>For a button that asks a question first. Its name for a screen reader stays without the ellipsis.</summary>
-    internal static string AsksFirst(string words) => words + ProgressLine.Ellipsis;
-
     private Task? _sharingCheck;
 
     private SharingProgramPresence _presenceAtLook = SharingProgramPresence.Unknown;

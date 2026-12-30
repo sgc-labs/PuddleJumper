@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-using System.IO;
 using Microsoft.Win32;
 using PuddleJumper.Core;
 
@@ -50,7 +49,7 @@ internal static class SharedBefore
             using RegistryKey? key = user.OpenSubKey(SnowflakeOperations.PersonalKeyPath);
             return key?.GetValue(SnowflakeOperations.StartedSharingName) is int found and (Started or OnlyStopped) ? found : 0;
         }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return 0; }
+        catch (Exception e) when (WindowsRefusal.Is(e)) { return 0; }
     }
 
     internal static void Remember(RegistryKey user, int what)
@@ -62,6 +61,6 @@ internal static class SharedBefore
             using RegistryKey key = user.CreateSubKey(SnowflakeOperations.PersonalKeyPath, writable: true);
             key.SetValue(SnowflakeOperations.StartedSharingName, what, RegistryValueKind.DWord);
         }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { /* the words are then on show again after a restart of the app */ }
+        catch (Exception e) when (WindowsRefusal.Is(e)) { /* the words are then on show again after a restart of the app */ }
     }
 }

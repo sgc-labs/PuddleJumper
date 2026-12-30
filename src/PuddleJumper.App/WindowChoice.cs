@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-using System.IO;
 using Microsoft.Win32;
 using PuddleJumper.Core;
 using Sgc.Shell;
@@ -50,7 +49,7 @@ internal static class WindowChoice
             ThemeChoice theme = key?.GetValue(ThemeName) switch { (int)ThemeChoice.Light => ThemeChoice.Light, (int)ThemeChoice.Dark => ThemeChoice.Dark, _ => ThemeChoice.SameAsWindows };
             return (theme, key?.GetValue(OnTopName) is 1);
         }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        catch (Exception e) when (WindowsRefusal.Is(e))
         {
             return (ThemeChoice.SameAsWindows, false);
         }

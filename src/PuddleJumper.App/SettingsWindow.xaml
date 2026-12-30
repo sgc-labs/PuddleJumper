@@ -3,7 +3,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
-        xmlns:app="clr-namespace:PuddleJumper.App"
         Title="Puddle Jumper settings" Width="512" Height="662"
         Style="{DynamicResource Brand.Style.Window}"
         ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:WindowSnap.Snaps="True"
@@ -63,7 +62,7 @@
 
                 <TextBlock x:Name="ALimitsTitle" Text="Limits" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,0,0,8"
                            d:Heading.Level="1" />
-                <ContentControl x:Name="ALimitsCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
+                <ContentControl Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <d:CardRows>
                         <!-- in a row the keyboard goes to the switch first, then to the number it turns on, then to the "i". The clear margin
                              round the "i" lies in the gap after it, so at 150% text the longest row stays on one line -->

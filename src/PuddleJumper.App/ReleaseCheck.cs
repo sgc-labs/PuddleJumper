@@ -25,12 +25,8 @@ internal static class ReleaseCheck
     {
         if (TestUpdate is { } fake) { return fake(); }
         RealPc.Counts.Reached(RealPcSeam.ReleaseFeed);
-        return new AppUpdate(Source, Running, IsInstalledCopy);
+        return new AppUpdate(Source, Running, SignInStart.Owns);   // only the copy installed for the whole PC is replaced by the setup
     }
-
-    /// <summary>Only the copy installed for the whole PC is replaced by the setup.</summary>
-    internal static bool IsInstalledCopy() =>
-        SignInEntry.Owns(Environment.ProcessPath, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
 }
 
 /// <summary>
@@ -78,7 +74,7 @@ internal static class ReleaseChoice
             using RegistryKey? key = user.OpenSubKey(KeyPath);
             return key?.GetValue(ValueName) is not int value || value != 0;
         }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        catch (Exception e) when (WindowsRefusal.Is(e))
         {
             return false;
         }

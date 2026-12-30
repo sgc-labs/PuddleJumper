@@ -65,7 +65,7 @@ internal static class ConfirmWords
         GoesAheadIsMain: true);
 
     /// <param name="warning">Shown whole as the line (<c>SnowflakeSettingsForm.Warning</c>).</param>
-    internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Lower how many people at once?", warning, string.Empty, "Save the change", no, GoesAheadIsMain: true, AsksForPermission: true);
+    internal static ConfirmCopy SaveDisconnects(string warning) => new("Lower how many people at once?", warning, string.Empty, "Save the change", DoNotSave, GoesAheadIsMain: true, AsksForPermission: true);
 
     /// <param name="warning">Shown whole, never cut (<see cref="TorOnPc.Warning"/>). The heading says what was
     /// found, and is not a question.</param>

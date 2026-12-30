@@ -39,7 +39,7 @@ public sealed class ShieldButtonTests
         { "DeleteLogs", ConfirmWords.DeleteLogs(ConfirmWords.KeepThem), true },
         { "CloseUnsaved", ConfirmWords.CloseUnsaved, false },
         { "OpenNewVersion", ConfirmWords.OpenNewVersion, false },
-        { "SaveDisconnects", ConfirmWords.SaveDisconnects("Fewer people can be helped at once.", "Do not save"), true },
+        { "SaveDisconnects", ConfirmWords.SaveDisconnects("Fewer people can be helped at once."), true },
         { "TorOnThisPc", ConfirmWords.TorOnThisPc(TorOnPc.UnreadableWarning), false },
         { "TorOnThisPc (something has to be put right first)", ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true), true },
     };

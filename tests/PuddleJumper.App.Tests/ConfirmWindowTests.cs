@@ -167,7 +167,7 @@ public sealed class ConfirmWindowTests
     {
         SnowflakeSettingsForm form = new(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0) { People = 5 };
         string warning = form.Warning ?? throw new InvalidOperationException("no warning for a changed number of people");
-        ConfirmCopy copy = ConfirmWords.SaveDisconnects(warning, ConfirmWords.DoNotSave);
+        ConfirmCopy copy = ConfirmWords.SaveDisconnects(warning);
         Assert.Equal(warning, copy.Line);                          // the whole warning, on show
         Assert.Equal("Do not save", copy.No);
         Assert.Equal("Save the change", copy.Yes);
@@ -261,7 +261,7 @@ internal static class ConfirmCopies
         new("Delete the logs (button, other changes saved with it)", ConfirmWords.DeleteLogs(ConfirmWords.KeepThem, savesOthers: true)),
         new("Open the new version", ConfirmWords.OpenNewVersion),
         new("Close Settings without saving", ConfirmWords.CloseUnsaved),
-        new("Changed number of people", ConfirmWords.SaveDisconnects(CapacityWarning(), ConfirmWords.DoNotSave)),
+        new("Changed number of people", ConfirmWords.SaveDisconnects(CapacityWarning())),
         new("Tor bridge warning", ConfirmWords.TorOnThisPc(TorWarning("BridgeRelay 1"))),
         new("Tor unreadable warning", ConfirmWords.TorOnThisPc(TorWarning(null))),
         new("Tor could not be checked warning", ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning)),

@@ -21,7 +21,7 @@ public sealed partial class AccessibleNamesTests
         yield return ("delete logs, save with logs turned off", ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true));
         yield return ("open the new version", ConfirmWords.OpenNewVersion);
         yield return ("close without saving", ConfirmWords.CloseUnsaved);
-        yield return ("save the change", ConfirmWords.SaveDisconnects("Lowering how many people can use it at once moves anyone using it now to another volunteer's computer. It is saved when you press Save.", "Do not save"));
+        yield return ("save the change", ConfirmWords.SaveDisconnects("Lowering how many people can use it at once moves anyone using it now to another volunteer's computer. It is saved when you press Save."));
     }
 
     private static IEnumerable<(string Name, Func<Window> Make)> DialogWindows()

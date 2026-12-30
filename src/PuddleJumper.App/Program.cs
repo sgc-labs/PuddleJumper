@@ -33,7 +33,7 @@ internal static class Program
             write();
             return 0;
         }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
+        catch (Exception e) when (WindowsRefusal.Is(e))
         {
             return 1;
         }

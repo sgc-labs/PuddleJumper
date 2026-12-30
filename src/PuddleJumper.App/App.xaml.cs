@@ -54,7 +54,7 @@ public partial class App : Application, IDisposable
         string exe = Environment.ProcessPath ?? string.Empty;
         StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the installer's removal takes away
         // only the installed copy
-        bool ownsSignIn = SignInEntry.Owns(exe, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+        bool ownsSignIn = SignInStart.Owns();
         // Removes the 0.8.0 beta's small per-user copy. Before the window and tray icon, so a failure there cannot leave that undone. A
         // second copy that only wakes the first does it too: running twice is safe.
         EarlierBetaLeftovers.Start(ownsSignIn, VelopackLeftovers.RemoveForThisPerson, EarlierBetaLeftovers.TraceLine);

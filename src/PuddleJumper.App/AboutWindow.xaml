@@ -3,7 +3,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
-        xmlns:app="clr-namespace:PuddleJumper.App"
         Title="About Puddle Jumper" Width="420" SizeToContent="Height" MinHeight="260" shell:TextScale.Column="True"
         Style="{DynamicResource Brand.Style.Window}"
         ShowInTaskbar="False" ResizeMode="CanMinimize" shell:WindowSnap.Snaps="True"

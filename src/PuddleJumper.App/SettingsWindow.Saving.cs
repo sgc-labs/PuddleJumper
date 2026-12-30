@@ -159,7 +159,7 @@ public partial class SettingsWindow
     }
 
     /// <summary>True when the save does nothing to the people being helped now, or the person says to save it.</summary>
-    private bool AgreesToWarning() => _form.Warning is not { } warning || Confirm(ConfirmWords.SaveDisconnects(warning, ConfirmWords.DoNotSave));
+    private bool AgreesToWarning() => _form.Warning is not { } warning || Confirm(ConfirmWords.SaveDisconnects(warning));
 
     /// <summary>
     /// The app's own uninstall removes everything, sharing included, behind one permission prompt. It asks nothing more, so it starts only

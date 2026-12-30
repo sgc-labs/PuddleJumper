@@ -134,6 +134,6 @@ internal static class PjUiNames
         ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true),
         ConfirmWords.OpenNewVersion,
         ConfirmWords.CloseUnsaved,
-        ConfirmWords.SaveDisconnects("x", "Do not save"),
+        ConfirmWords.SaveDisconnects("x"),
     ];
 }

@@ -223,7 +223,7 @@ public partial class MainWindow
     /// <summary>The account the app runs as, which sees the numbers if no account does yet.</summary>
     internal static Dictionary<string, JsonElement> PutRightArguments(string userSid) => new() { ["userSid"] = JsonSerializer.SerializeToElement(userSid) };
 
-    internal const string AppName = "Puddle Jumper";
+    internal const string AppName = LibraryNames.AppName;
 
     internal Func<string?> CheckTor { get; set; } = () =>
     {
@@ -242,7 +242,7 @@ public partial class MainWindow
     {
         ArgumentNullException.ThrowIfNull(services);
         try { return TorOnPc.Warning(services()); }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
+        catch (Exception e) when (WindowsRefusal.Is(e))
         {
             return TorOnPc.CouldNotCheckWarning;
         }

@@ -526,7 +526,7 @@ public sealed partial class SettingsWindowTests
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
         Assert.Contains("Anyone you are helping moves to another volunteer.", p.Asked[0].Line, StringComparison.Ordinal);
-        Assert.Equal(ConfirmWords.SaveDisconnects(p.Asked[0].Line, ConfirmWords.DoNotSave), p.Asked[0]);   // the warning is the line, whole, with the design's words around it
+        Assert.Equal(ConfirmWords.SaveDisconnects(p.Asked[0].Line), p.Asked[0]);   // the warning is the line, whole, with the design's words around it
         Assert.Empty(p.Saved);
         Assert.False(p.Closed);
         w.Close();

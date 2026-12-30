@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-using System.IO;
 using Microsoft.Win32;
 using PuddleJumper.Core;
 using Sgc.Core;
@@ -44,7 +43,7 @@ internal static class SignInStart
         RealPc.Counts.Reached(RealPcSeam.SignInStart);
         if (!Owns()) { return null; }
         try { return Entry.IsOn(); }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
+        catch (Exception e) when (WindowsRefusal.Is(e)) { return false; }
     }
 
     /// <summary>
@@ -81,7 +80,7 @@ internal static class SignInStart
             using RegistryKey? key = user.OpenSubKey(ReleaseChoice.KeyPath);
             return (key?.GetValue(ValueName) is int value && value == 0) || SwitchedOffInWindows(user);
         }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        catch (Exception e) when (WindowsRefusal.Is(e))
         {
             return true;
         }
@@ -103,7 +102,7 @@ internal static class SignInStart
             write(true);
             return true;
         }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
+        catch (Exception e) when (WindowsRefusal.Is(e)) { return false; }
     }
 
     /// <summary>Keeps it as the person's choice too. Throws what the registry throws when Windows refuses.</summary>
@@ -129,13 +128,11 @@ internal static class SignInStart
             using RegistryKey key = user.CreateSubKey(ReleaseChoice.KeyPath, writable: true);
             key.SetValue(ValueName, on ? 1 : 0, RegistryValueKind.DWord);
         }
-        catch (Exception e) when (IsRefusal(e))
+        catch (Exception e) when (WindowsRefusal.Is(e))
         {
             try { if (was != on) { entry(was); } }
-            catch (Exception undo) when (IsRefusal(undo)) { }   // the first refusal is the one to tell
+            catch (Exception undo) when (WindowsRefusal.Is(undo)) { }   // the first refusal is the one to tell
             throw;
         }
     }
-
-    private static bool IsRefusal(Exception e) => e is System.Security.SecurityException or UnauthorizedAccessException or IOException;
 }

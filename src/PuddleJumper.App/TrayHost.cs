@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-using System.IO;
 using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
@@ -80,7 +79,7 @@ internal sealed class TrayHost : ITrayHost, IPressOwner
         if (_disposed) { return; }
         TrayLook now;
         try { now = _parts.Look(); }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return; }
+        catch (Exception e) when (WindowsRefusal.Is(e)) { return; }
         if (now == _look) { return; }
         _look = now;
         System.Drawing.Icon[] old = [.. _icons.Values];

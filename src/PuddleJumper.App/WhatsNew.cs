@@ -144,7 +144,7 @@ internal static class VersionSeen
         if (running is not { } version) { return; }   // nothing to show or remember
         string? seen;
         try { seen = Read(); }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        catch (Exception e) when (WindowsRefusal.Is(e))
         {
             return;   // refused is not the same as no value: a note that is due waits for a start that can read
         }
@@ -197,7 +197,7 @@ internal static class VersionSeen
             key.SetValue(ValueName, version.Text, RegistryValueKind.String);
             return true;
         }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        catch (Exception e) when (WindowsRefusal.Is(e))
         {
             return false;
         }

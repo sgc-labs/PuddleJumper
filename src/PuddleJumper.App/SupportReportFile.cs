@@ -38,7 +38,7 @@ internal static class SupportReportFile
     /// </summary>
     internal static string? StartFolder(string documents) => string.IsNullOrWhiteSpace(documents) ? null : documents;
 
-    internal const string AppName = "Puddle Jumper";
+    internal const string AppName = PuddleJumper.Core.LibraryNames.AppName;
 
     /// <summary>
     /// In the file in place of the helper's part, when there is no log of the helper's, it could not be read safely, or it holds no run.

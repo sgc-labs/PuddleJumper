@@ -401,7 +401,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         ContextMenu menu = new();
         BrandWindow.Prepare(menu);   // a test has no application look
         menu.SetResourceReference(FrameworkElement.StyleProperty, MenuStyle);
-        AutomationProperties.SetName(menu, "Puddle Jumper");
+        AutomationProperties.SetName(menu, MainWindow.AppName);
         if (_state.Words.Length > 0)
         {
             _ = menu.Items.Add(StateRow());
