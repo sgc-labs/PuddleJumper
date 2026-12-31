@@ -168,7 +168,7 @@ public sealed partial class PjClaimsTests
         Assert.DoesNotContain("0.5 MB", privacy, StringComparison.Ordinal);
         // the removal goes on past a helper that could not end it, and Windows then deletes the service, the only thing that starts it
         Assert.Contains("the removal fails and Puddle Jumper stays: restart Windows, then remove it again. In rare cases the sharing program keeps running although Windows says it stopped. "
-            + "It then ends when Windows restarts, but its folder can stay.", privacy, StringComparison.Ordinal);
+            + "It then ends when Windows restarts, but its folder can stay: setup's last page says where it is.", privacy, StringComparison.Ordinal);
         string package = Read("installer/Package.wxs");
         Assert.Matches("PjRemoveSharingOnUninstall\"[^>]*Return=\"ignore\"", package);
         Assert.Contains("<DeleteServices Condition=\"REMOVE=&quot;ALL&quot;", package, StringComparison.Ordinal);
