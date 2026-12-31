@@ -49,7 +49,7 @@ It looks at the PC and does the one thing that fits:
 - An empty folder that another account made under our name in `ProgramData` is replaced. One with anything in it is never touched.
 
 ### Replacing the sharing program
-An update brings a new `sgc-snowflake.exe`, and the one in use is a copy in `ProgramData\SGC Labs\Snowflake`. The copy that comes with the app must be the pinned one (`SnowflakeOperations.PinnedExeSha256`), in an install only administrators can change. A program that is still starting or stopping is waited for, and ended if it stays so. The installer's run cannot end it: the old program then stays, and the app offers **Update sharing**. When the settings cannot be read, the installer's run leaves the old program and the settings as they are.
+An update brings a new `sgc-snowflake.exe`, and the one in use is a copy in `ProgramData\SGC Labs\Snowflake`. The copy that comes with the app must be the pinned one (`SnowflakeOperations.PinnedExeSha256`), in an install only administrators can change. A program that is still starting or stopping is waited for, and ended if it stays so. The installer's run cannot end it: while it still runs, the old program stays, and the app offers **Update sharing**. When the settings cannot be read, the installer's run leaves the old program and the settings as they are.
 
 1. The service is stopped. The people connected at that moment move to another volunteer.
 2. The new program is written beside the old one as `.new` and read back. The old one is renamed to `.old`, and the new one takes its name.
