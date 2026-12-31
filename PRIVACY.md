@@ -1,6 +1,6 @@
 # Privacy
 
-What Puddle Jumper shares, keeps and contacts, from version 0.9.3. It is made by SGC Labs, not by the Tor Project. There are no accounts and no analytics.
+What Puddle Jumper shares, keeps and contacts, from version 0.9.4. It is made by SGC Labs, not by the Tor Project. There are no accounts and no analytics.
 
 ## Who can see your internet address
 
@@ -34,7 +34,7 @@ Other people's data, encrypted. It goes to the Tor Project's Snowflake server an
 | Whether it opens when you sign in, its theme, whether its windows stay on top, whether it checks for new versions, whether you have started or stopped sharing before, and the last version you opened | your own part of the Windows registry |
 | Where you last left its windows, and their size | `AppData\Local\SGC Labs\Puddle Jumper` |
 | A new version's setup file, until soon after the update | `AppData\Local\SGC Labs\Puddle Jumper\Updates` |
-| A log file, only if you press **Save a log file** in About | where you choose |
+| A log file, only if you press **Save a log file…** in About | where you choose |
 | Setup's own logs, with your Windows account name and this PC's name in them | your Temp folder, in files whose names start with `Puddle_Jumper_` |
 
 Every account can also see whether sharing is on. When it waits because the settings were reset or the data count was lost, they can see which. Only administrators and at most one other Windows account can see the other numbers and the settings.

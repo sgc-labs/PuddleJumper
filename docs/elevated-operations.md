@@ -49,7 +49,7 @@ It looks at the PC and does the one thing that fits:
 - An empty folder that another account made under our name in `ProgramData` is replaced. One with anything in it is never touched.
 
 ### Replacing the sharing program
-An update brings a new `sgc-snowflake.exe`, and the one in use is a copy in `ProgramData\SGC Labs\Snowflake`. The copy that comes with the app must be the pinned one (`SnowflakeOperations.PinnedExeSha256`), in an install only administrators can change. A program that is still starting or stopping is waited for, and ended if it stays so. When the settings cannot be read, the installer's run leaves the old program and the settings as they are.
+An update brings a new `sgc-snowflake.exe`, and the one in use is a copy in `ProgramData\SGC Labs\Snowflake`. The copy that comes with the app must be the pinned one (`SnowflakeOperations.PinnedExeSha256`), in an install only administrators can change. A program that is still starting or stopping is waited for, and ended if it stays so. The installer's run cannot end it: the old program then stays, and the app offers **Update sharing**. When the settings cannot be read, the installer's run leaves the old program and the settings as they are.
 
 1. The service is stopped. The people connected at that moment move to another volunteer.
 2. The new program is written beside the old one as `.new` and read back. The old one is renamed to `.old`, and the new one takes its name.
@@ -95,7 +95,7 @@ Only a complete removal of Puddle Jumper runs it, as SYSTEM, for whoever set sha
 The installer runs `snowflake-install` once everything else has succeeded, for a first install and for an update. It leaves sharing as it was, or set up and stopped. The account on the command line counts only for sharing that this run sets up. What it could not do is left for **Start sharing**, and the install succeeds either way.
 
 ## What the saved log file holds
-**Save a log file** in About writes what the helper did ("Support log" in the shared page) and a part on the sharing program (`SharingRecord`), and sends nothing. It is read as the person, with no prompt. That part says:
+**Save a log file…** in About writes what the helper did ("Support log" in the shared page) and a part on the sharing program (`SharingRecord`), and sends nothing. It is read as the person, with no prompt. That part says:
 
 - what Windows says of the service, and whether Windows Firewall's setting makes the home network rule work;
 - what the status page says: its state in words, and how often sharing started;

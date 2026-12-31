@@ -142,7 +142,7 @@ What the helper then does (`SnowflakeInstall`):
 
 So a quiet update, which asks nobody, moves the people being helped too. The setup window says so before it starts.
 
-**The rule it sets for every later release.** An update can leave the old sharing program in use. Until a press of **Start sharing** replaces it, the new app writes the old program's settings file and reads its status page, and that program refuses a settings file with a key it does not know. So a release that adds a setting must keep Save working against the previous program.
+**The rule it sets for every later release.** An update can leave the old sharing program in use. Until **Update sharing** or **Start sharing** replaces it, the new app writes the old program's settings file and reads its status page, and that program refuses a settings file with a key it does not know. So a release that adds a setting must keep Save working against the previous program.
 
 ### Uninstall and the proxy
 

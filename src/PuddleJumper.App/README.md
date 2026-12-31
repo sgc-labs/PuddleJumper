@@ -22,7 +22,7 @@ The main window, Connections, Settings, About and the tray icon. What the app do
 - For anything that needs administrator rights the app starts the helper. It does one of two jobs and ends: putting sharing in place or right, and changing settings. Windows Installer starts the same helper to get sharing ready at an install or update, and to remove it.
 - A copy started with administrator rights tries to start itself again without them, unless UAC is off or it is the built-in Administrator.
 - Sharing starts only from the installed copy in `Program Files`, not from a folder you can change.
-- Installing a newer version replaces the sharing program too. Sharing stays on or stopped, with its settings and totals. If it could not be replaced, an administrator's next **Start sharing** does it.
+- Installing a newer version replaces the sharing program too. Sharing stays on or stopped, with its settings and totals. If it could not be replaced, an administrator's **Update sharing**, or the next **Start sharing**, does it.
 - Removing works only on sharing that Puddle Jumper set up.
 
 ## Worth knowing

@@ -143,7 +143,7 @@ The setup program's value goes into the copy of the text that is published (step
 
 **Between the tag and the publish:** only what needs the files GitHub gives back.
 
-From the moment the tag is pushed, GitHub's feed lists it, and every copy since 0.9.1 can say that version is out. Nobody can move or delete the tag. So go from the tag to the published release in one sitting; if that fails, the way out is the next version.
+From the moment the tag is pushed, GitHub's feed lists it, and copies of 0.9.1 and 0.9.2 can say that version is out. Later ones wait for the published release. Nobody can move or delete the tag. So go from the tag to the published release in one sitting; if that fails, the way out is the next version.
 
 First cut the page's text out of the notes. Only the lines between the two rules are published:
 
