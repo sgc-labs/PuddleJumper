@@ -57,6 +57,7 @@
 !/tests/
 /tests/*
 !/tests/check.ps1
+!/tests/Sgc-CheckApp.json
 !/tests/check-parts.json
 !/tests/fast.ps1
 !/tests/Run-ElevatedTests.ps1

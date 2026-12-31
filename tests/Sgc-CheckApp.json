@@ -1,0 +1,24 @@
+{
+  "app": "PuddleJumper.App",
+  "runtime": "coreclr.dll",
+  "layout": [
+    "PuddleJumper.App.exe",
+    "PuddleJumper.Elevated.exe",
+    "PuddleJumper.Elevated.Helper.exe",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md",
+    "snowflake/sgc-snowflake.exe",
+    "snowflake/THIRD-PARTY-NOTICES.txt",
+    "snowflake/LICENSE-snowflake.txt"
+  ],
+  "helpers": [
+    "PuddleJumper.Elevated.Helper.exe",
+    "PuddleJumper.Elevated.exe"
+  ],
+  "prebuilt": [
+    "snowflake/sgc-snowflake.exe",
+    "src/Sgc.Launcher/sgc-launcher.exe"
+  ],
+  "pack": "tools/PjPack",
+  "setup": "PuddleJumperSetup-*.exe"
+}
