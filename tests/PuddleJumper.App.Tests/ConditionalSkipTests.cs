@@ -21,7 +21,6 @@ public sealed class ConditionalSkipTests
         "tests/PuddleJumper.App.Tests/OldNameGoneTests.cs",             // git missing
         "tests/PuddleJumper.App.Tests/PjWindowPlaceTests.cs",           // no real screen of the needed shape
         "tests/PuddleJumper.App.Tests/RealDesktopTests.cs",             // run by hand on a real desktop
-        "tests/PuddleJumper.App.Tests/TrayIconRefusedTests.cs",         // a desktop in view, with a taskbar: the tests' own desktop has none
         "tests/PuddleJumper.Core.Tests/ServiceInstalled.cs",            // a Windows service not on this PC
         "tests/PuddleJumper.Core.Tests/SnowflakeLifecycleWindowsTests.cs",   // needs an administrator and no real proxy
     ];
