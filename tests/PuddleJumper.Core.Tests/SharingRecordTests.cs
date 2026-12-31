@@ -186,7 +186,7 @@ public sealed class SharingRecordTests
         SharingLog alone = SharingRecord.Count(null, Bytes(Lines(library)));
         string text = SharingRecord.Section(new SharingFacts { WindowsSaid = true, LogState = SharingLogState.Read, Log = alone, CrashRecords = 0 });
         Assert.Contains("  The oldest line kept is from 12 Dec 2026 06:00 UTC.", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("The newest line", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Last noted here", text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -210,7 +210,10 @@ public sealed class SharingRecordTests
             Firewall = new FirewallState { Current = FirewallProfiles.Private, On = FirewallProfiles.Private, LocalRules = LocalRulesUse.Used },
             Reading = new SnowflakeReading { State = ProxyState.Error, Starts = 3, NatType = "secret" },
             LogState = SharingLogState.Read,
-            Log = SharingRecord.Count(null, Bytes(Lines("2026/12/13 07:00:00" + Began, "2026/12/13 07:00:01 host: starting the proxy (run 1, people at once 5)"))),
+            Log = SharingRecord.Count(null, Bytes(Lines(
+                "2026/12/13 07:00:00" + Began,
+                "2026/12/13 07:00:01 host: starting the proxy (run 1, people at once 5)",
+                "2026/12/13 08:00:01 In the last 1h0m0s, there were 3 connections."))),   // newer, and of a kind the record does not name
             CrashRecords = 1,
             NewestCrash = new DateTime(2026, 12, 13, 7, 0, 0, DateTimeKind.Utc),
         };
@@ -223,7 +226,7 @@ public sealed class SharingRecordTests
             "What the sharing program says:\r\n  Something went wrong.\r\n  Sharing started 3 times since the sharing program started.\r\n\r\n" +
             "The sharing program's log:\r\n  The oldest line kept is from 13 Dec 2026 07:00 UTC.\r\n  It last started 13 Dec 2026 07:00 UTC.\r\n" +
             "  Since then sharing started 1 time, was stopped 0 times, and stopped by itself with a problem 0 times.\r\n" +
-            "  The newest line: sharing started, 13 Dec 2026 07:00 UTC.\r\n\r\n" +
+            "  Last noted here: sharing started, 13 Dec 2026 07:00 UTC.\r\n\r\n" +
             "Crash log:\r\n  There is one, last changed 13 Dec 2026 07:00 UTC. Only an administrator can open it.\r\n",
             text);
         foreach (string leaked in Leaks) { Assert.DoesNotContain(leaked, text, StringComparison.OrdinalIgnoreCase); }

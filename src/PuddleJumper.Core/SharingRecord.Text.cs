@@ -141,7 +141,7 @@ public static partial class SharingRecord
             if (log.EarlierLogsOff > 0) { how.Add($"logs were off, so how it ended is not known, {Times(log.EarlierLogsOff)}"); }
             line($"  Before that it started {Times(earlier)} in the log: {string.Join("; ", how)}.");
         }
-        if (log.Last is { } last) { line($"  The newest line: {Say(last.Event)}, {Time(last.At)}."); }
+        if (log.Last is { } last) { line($"  Last noted here: {Say(last.Event)}, {Time(last.At)}."); }
     }
 
     internal static string Say(ServiceStatus status) => status.State switch
