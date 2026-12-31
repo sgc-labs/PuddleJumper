@@ -30,7 +30,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\soak.ps1 -Out .bui
 | `-Exe` | `snowflake\sgc-snowflake.exe` | Another copy, which must still match `snowflake\SHA256SUMS` |
 
 - **Stop early:** create an empty file named `stop` in the results folder, or press Ctrl+C.
-- **Judge a run,** finished or still going: `-Check <folder>`.
+- **Judge a finished run:** `-Check <folder>`. A run still going, or cut off, is always "not valid".
 - **Clean up after a run that was killed:** `-Forget <folder>`.
 
 The PC stays awake until the run ends.
@@ -73,7 +73,7 @@ The checker (`check.go`) leaves out each process's first hour, cuts the rest int
 | Handles | 24 | 8 |
 | Threads | 6 | 3 |
 
-A verdict needs six blocks, so seven hours with the default settings. A shorter first hour or cycle (`-Settle`, `-Cycle`) makes the run a trial of the harness, never a verdict.
+A verdict needs six blocks and six hours after the first hour, so seven hours with the default settings. `-Check` with a `-Settle` under an hour is a trial of the harness, never a verdict.
 
 ## Nothing reaches the internet
 
