@@ -57,16 +57,16 @@ public sealed partial class WordBudgetTests
     // Change the number and the design table together.
     public static TheoryData<string, bool, bool, bool, int, bool> SettingsStates => new()
     {
-        { "usual", false, false, false, 65, true },
+        { "usual", false, false, false, 69, true },
         { "standard account", false, false, false, 77, true },
         { "standard account, installed copy", true, false, false, 91, true },
-        { "usual, installed copy", true, false, false, 83, true },
-        { "usual, no battery", false, false, false, 62, false },
-        { "speed unreadable", false, false, true, 75, true },
-        { "spread ticked", false, true, false, 77, true },
-        { "speed limit on", false, false, false, 70, true },
-        { "everything at once", true, true, false, 100, true },
-        { "everything at once, speed unreadable", true, true, true, 105, true },
+        { "usual, installed copy", true, false, false, 87, true },
+        { "usual, no battery", false, false, false, 66, false },
+        { "speed unreadable", false, false, true, 79, true },
+        { "spread ticked", false, true, false, 81, true },
+        { "speed limit on", false, false, false, 74, true },
+        { "everything at once", true, true, false, 104, true },
+        { "everything at once, speed unreadable", true, true, true, 109, true },
     };
 
     [Theory]

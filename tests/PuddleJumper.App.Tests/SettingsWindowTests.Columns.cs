@@ -29,7 +29,7 @@ public sealed partial class SettingsWindowTests
             (w.ADayLabel, [w.ASpreadWords, w.ASpreadNote, w.ASpreadInfoNote]),
             (w.ASpeedWords, [w.ASpeedGuide, w.ASpeedNote]),
             (w.AMeteredWords, [w.AMeteredAbout]),
-            (w.ALogsWords, [w.ALogsNote, w.ADeleteLogsNote]),
+            (w.ALogsWords, [w.ALogsNote, w.ADeleteLogsWords, w.ADeleteLogsNote]),
             (w.AReleasesWords, [w.AReleasesNote]),
         ];
         foreach ((TextBlock words, FrameworkElement[] under) in rows)

@@ -239,10 +239,13 @@
                         <DockPanel x:Name="ADeleteLogsRow" Margin="16,8">
                             <Button x:Name="ADeleteLogs" DockPanel.Dock="Right" Style="{DynamicResource Brand.Style.Button.QuietDanger}" MinHeight="32"
                                     Padding="16,4" Content="Delete logs…" AutomationProperties.Name="Delete logs"
-                                    AutomationProperties.HelpText="Windows asks for your permission." />
-                            <!-- on show: a person needs to know why the button is greyed out -->
-                            <TextBlock x:Name="ADeleteLogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" VerticalAlignment="Center"
-                                       Margin="0,0,12,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                                    AutomationProperties.HelpText="Asks first." />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock x:Name="ADeleteLogsWords" Text="Logs on this PC" Style="{DynamicResource Brand.Style.Text.Body}" TextWrapping="Wrap" />
+                                <!-- on show: a person needs to know why the button is greyed out -->
+                                <TextBlock x:Name="ADeleteLogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed"
+                                           AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
                         </DockPanel>
                         <!-- the one time the app asks the internet by itself -->
                         <StackPanel>

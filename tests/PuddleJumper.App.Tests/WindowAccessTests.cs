@@ -126,7 +126,6 @@ public sealed partial class WindowAccessTests
             Assert.Equal(names.Count, names.Distinct(StringComparer.Ordinal).Count());
         }
         // the shield is drawn and never spoken, so a button whose press ends in Windows' question says it
-        Assert.Contains("Windows asks for your permission.", AutomationProperties.GetHelpText(settings.ADeleteLogs), StringComparison.Ordinal);
         Assert.Contains("Windows may ask for your permission.", AutomationProperties.GetHelpText(settings.ASave), StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission.", SwitchNotes.PutRightHelp, StringComparison.Ordinal);
         foreach (Window w in new Window[] { settings, main }) { w.Close(); }
@@ -144,7 +143,9 @@ public sealed partial class WindowAccessTests
         Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(Looks.Walk(settings).OfType<TextBlock>().First(t => t.Text == "Limits")));
         Assert.Equal("Puddle Jumper settings", settings.Title);
         Assert.Equal("Puddle Jumper", new PjMain().Title);
-        Assert.Equal("Puddle Jumper connections", new PuddleJumper.App.ConnectionsWindow().Title);
+        PuddleJumper.App.ConnectionsWindow connections = new();
+        Assert.Equal("Puddle Jumper connections", connections.Title);
+        Assert.DoesNotContain(Looks.Walk(connections).OfType<TextBlock>(), t => t.Text == "Connections");   // the title bar says it
         Assert.Equal("Working", new ProgressWindow().Title);
         about.Close();
         settings.Close();

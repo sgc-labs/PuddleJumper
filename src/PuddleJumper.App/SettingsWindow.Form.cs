@@ -66,7 +66,7 @@ public partial class SettingsWindow
         foreach ((UIElement box, TextBlock words, string ink) in new (UIElement, TextBlock, string)[]
         {
             (APeople, APeopleUnit, "Brand.TextSecondary"), (AGB, AGBUnit, "Brand.TextSecondary"), (ADay, ADayLabel, "Brand.Text"),
-            (ASpeed, ASpeedUnit, "Brand.TextSecondary"), (ATheme, AThemeLabel, "Brand.Text"),
+            (ASpeed, ASpeedUnit, "Brand.TextSecondary"), (ATheme, AThemeLabel, "Brand.Text"), (AKeepLogs, ADeleteLogsWords, "Brand.Text"),
         })
         {
             void Ink() => words.SetResourceReference(TextBlock.ForegroundProperty, box.IsEnabled ? ink : "Brand.TextDisabled");

@@ -19,8 +19,6 @@
 
         <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" shell:ScrollAccess.BarOver="True" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel Margin="28,24">
-                <TextBlock Style="{DynamicResource Brand.Style.Text.Title}" Text="Connections" d:Heading.Level="1" Margin="0,0,0,16" />
-
                 <!-- When there is nothing to show: sharing did not answer, was never started, or its numbers are closed to this
                      account. -->
                 <TextBlock x:Name="ANothing" Style="{DynamicResource Brand.Style.Text.Body}" TextWrapping="Wrap" />
@@ -47,7 +45,7 @@
 
                 <!-- Not there before a month is over. Its rows are made in code. -->
                 <StackPanel x:Name="APast" Margin="0,24,0,0" Visibility="Collapsed">
-                    <TextBlock Style="{DynamicResource Brand.Style.Text.Section}" Text="Past months" d:Heading.Level="2" Margin="0,0,0,8" />
+                    <TextBlock Style="{DynamicResource Brand.Style.Text.Section}" Text="Past months" d:Heading.Level="1" Margin="0,0,0,8" />
                     <shell:EdgeRowList x:Name="APastRows" />
                     <WrapPanel Margin="0,12,0,0">
                         <Button x:Name="APastCopy" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Copy past months" Margin="0,0,12,0" Click="OnCopyPast" />

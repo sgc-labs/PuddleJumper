@@ -326,7 +326,7 @@ public sealed partial class SettingsWindowTests
         Assert.Contains("what went wrong", w.ALogsNote.Text, StringComparison.Ordinal);
         Assert.Contains("stay on this PC", w.ALogsNote.Text, StringComparison.Ordinal);
         Assert.Equal("Keep logs", Name(w.AKeepLogs));   // the name is the words on the switch
-        Assert.Equal("Windows asks for your permission.", System.Windows.Automation.AutomationProperties.GetHelpText(w.ADeleteLogs));
+        Assert.Equal("Asks first.", System.Windows.Automation.AutomationProperties.GetHelpText(w.ADeleteLogs));
         Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level1, System.Windows.Automation.AutomationProperties.GetHeadingLevel(w.ALogsTitle));
         w.Close();
     });
@@ -338,6 +338,7 @@ public sealed partial class SettingsWindowTests
         Assert.False(w.AKeepLogs.IsChecked);
         Assert.True(w.ADeleteLogs.IsEnabled);
         Assert.Equal(Visibility.Collapsed, w.ADeleteLogsNote.Visibility);   // nothing to explain while the button works
+        Assert.Equal(Visibility.Visible, w.ADeleteLogsWords.Visibility);   // the row is never the button alone
         w.AKeepLogs.IsChecked = true;
         Assert.False(w.ADeleteLogs.IsEnabled);
         Assert.Equal(Visibility.Visible, w.ADeleteLogsNote.Visibility);

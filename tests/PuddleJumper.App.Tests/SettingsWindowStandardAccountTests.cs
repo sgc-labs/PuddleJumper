@@ -98,7 +98,7 @@ public sealed partial class SettingsWindowTests
         Sta.UseDispatcherContext();
         SettingsWindow w = SharingRead(Make(new Probe(), Now with { CapGB = 100 }, speed: 8));
         Looks.ShowOutOfSight(w);
-        TextBlock[] words = [w.APeopleUnit, w.AGBUnit, w.ADayLabel, w.ASpeedUnit, w.AThemeLabel];
+        TextBlock[] words = [w.APeopleUnit, w.AGBUnit, w.ADayLabel, w.ASpeedUnit, w.AThemeLabel, w.ADeleteLogsWords];
         System.Windows.Media.Brush[] before = [.. words.Select(t => t.Foreground)];
         object grey = w.FindResource("Brand.TextDisabled");
         Assert.DoesNotContain(grey, before);
