@@ -2,6 +2,43 @@
 
 Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases).
 
+## [0.9.4] - not released yet
+
+### Added
+
+- A faint light where the edges will meet, when you drag a window near another or the screen's edge
+
+### Changed
+
+- Settings has switches at the end of each row
+- Settings, About and the numbers for today are buttons on the main window
+- About opens without scrolling, and shows the licence and warranty at once
+- Settings no longer has a card about countries. The lists come with each version
+- The ring fills while sharing starts, and while setup works
+- The craft's trail fades when it stops
+- Windows line up from a little further away
+- Setup's first page is shorter. Its Options say who checks for new versions, and when
+- The message about a Tor bridge says that it shares the internet connection
+
+### Fixed
+
+- A sharing program that did not stop could hold up **Update sharing** or a removal. Now it is ended, or you are asked to restart Windows
+- Another account on the PC could hold up a change that needs an administrator
+- A change could start while another program held one of Puddle Jumper's files, and stop halfway
+- **Start sharing** could go ahead when other accounts could change sharing's folder
+- A repair could leave sharing switched on in Windows after someone had switched it off
+- What was shared just before a repair could be missing from the month's data
+- A few people could be missing from the count when sharing stopped
+- Connections could name countries as the biggest that had half of the connections or fewer, and the United Kingdom twice
+- About said that Stop sharing lasts through a restart, also with an older sharing program that forgets it
+- In setup, a double click could press a button on the next page
+- With a slow double click set in Windows, **Update** could be cancelled at once
+- With a full disk, an update could say only that it did not start
+- A removal could leave an empty folder
+- When the download page did not open, its address could not be copied from the message
+- The tray icon was coarse on screens at 200%
+- An error in the tray icon's menu could close Puddle Jumper
+
 ## [0.9.3] - 2026-12-29
 
 ### Added
