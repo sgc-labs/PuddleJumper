@@ -24,7 +24,7 @@ Calm, capable and kind: a well made piece of infrastructure, not a toy and not a
 | Quiet, with one clear thing to look at | Busy, with every state shouting |
 | Plain words a beginner knows | Jargon, "the proxy", "the service", "the host" |
 | Honest: what is shared is one click away | Consent hidden behind friendliness |
-| Still, but for the mark in About | Spinners, pulsing, neon, glass |
+| Still, but for the picture while sharing starts and the mark in About | Spinners, pulsing, neon, glass |
 
 The banner in About is the one place for decoration: the title bar's colour carried on down behind the large mark, with a few faint stars. The ring is one colour, because a ring split in blue and orange reads as another well-known pair of rings.
 

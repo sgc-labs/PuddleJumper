@@ -1,6 +1,6 @@
 # Puddle Jumper for security reviewers
 
-A map of version 0.9.3 (commit `c0e51ae6`): what runs with which rights, what it writes, what it connects to, and where to read more. Found something? [SECURITY.md](../SECURITY.md) says how to report it in private.
+A map of version 0.9.4: what runs with which rights, what it writes, what it connects to, and where to read more. Found something? [SECURITY.md](../SECURITY.md) says how to report it in private.
 
 ## What runs
 
@@ -9,7 +9,7 @@ A map of version 0.9.3 (commit `c0e51ae6`): what runs with which rights, what it
 | `PuddleJumper.App.exe` | the signed-in user, normally without administrator rights | the window and the tray icon. It starts the helper for changes |
 | `sgc-snowflake.exe` | the service `SgcSnowflake`, as LocalService with one privilege, `SeChangeNotifyPrivilege` | the sharing: the Tor Project's Snowflake library, unchanged, with our own program around it |
 | `PuddleJumper.Elevated.exe` | administrator after Windows' prompt, or the system when Windows Installer starts it | a small Go program. It checks the install folder and starts the helper with a fixed set of environment variables |
-| `PuddleJumper.Elevated.Helper.exe` | the same | sets up or repairs sharing, changes its settings, updates its country lists or removes sharing, then ends |
+| `PuddleJumper.Elevated.Helper.exe` | the same | sets up or repairs sharing, changes its settings or removes sharing, then ends |
 | the setup program | the signed-in user, then administrator after Windows' prompt | installs, repairs, updates and removes. Built with WiX |
 
 Everyone signed in at the PC can start and stop sharing without a prompt. Only administrators can change or delete the service.
@@ -57,9 +57,9 @@ Read [the elevated helper](https://github.com/sgc-labs/sgc-shared/blob/main/docs
 
 ## What was checked
 
-- **Tests:** on our PC before we push to `main`, and on GitHub after. 67 tests that need an administrator also ran on this version in Windows 10 and Windows 11 virtual machines, and passed.
-- **The setup program:** the published file was installed, repaired, updated and removed in both.
-- **An audit by an AI model,** Google's Gemini, on 28 and 29 December 2026. Most of the code is written by another company's, Claude ([how the apps are built](https://github.com/sgc-labs/sgc-shared/blob/main/docs/how-apps-are-built.md)). The audit's verdict was "fail", with no blocker and two larger points accepted for this version. The [release page](https://github.com/sgc-labs/PuddleJumper/releases/tag/puddle-jumper-v0.9.3) names them.
+- **Tests:** on our PC before we push to `main`, and on GitHub after. The tests that need an administrator run in Windows 10 and Windows 11 virtual machines.
+- **The setup program:** before a release, the file to be published is installed, repaired, updated and removed in both.
+- **An audit by an AI model,** Google's Gemini, before each release. Most of the code is written by another company's, Claude ([how the apps are built](https://github.com/sgc-labs/sgc-shared/blob/main/docs/how-apps-are-built.md)). The [release page](https://github.com/sgc-labs/PuddleJumper/releases) has its verdict and any larger points accepted for that version.
 - **No person outside the project has audited it.**
 - **Published advisories:** [two](https://github.com/sgc-labs/PuddleJumper/security/advisories), one fixed in 0.9.1 and one in 0.9.2.
 
