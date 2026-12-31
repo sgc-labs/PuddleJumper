@@ -28,7 +28,7 @@ internal static class ProxyData
         string full = Path.Join(path, entry.Name);
         try
         {
-            // The program reads this one whole before it looks at its length.
+            // The program of 0.9.3 and older reads this one whole before it looks at its length.
             if (Is(Since)) { return entry.IsLink || new FileInfo(full).Length > MostSince; }
             // Any other file may have a second name: Windows' tool for moving accounts to a new Windows leaves them.
             if (!IsNeededToStart(entry.Name)) { return false; }

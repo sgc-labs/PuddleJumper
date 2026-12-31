@@ -10,7 +10,7 @@ namespace PuddleJumper.App;
 
 /// <summary>
 /// The tray icon, drawn from hand-made pixel maps (assets\logo-pj\tray-spec.md) for dark taskbars, light taskbars and high contrast, at 16,
-/// 20 and 24 pixels and doubled for 32, with the shared health badge from <see cref="TrayIconPainter"/>.
+/// 20, 24 and 32 pixels, with the shared health badge from <see cref="TrayIconPainter"/>.
 /// </summary>
 internal static class TrayIconImage
 {

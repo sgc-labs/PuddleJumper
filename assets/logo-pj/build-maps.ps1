@@ -25,7 +25,7 @@
 #          two-pixel nose, a two-by-two canopy, long wings swept back from behind it and standing clear of the tail, one
 #          slate pixel on each leading edge, and the glow in the notch between the wings; it sits three pixels in from
 #          the right edge, so the .ico tile's rim stays whole. At 32 (200%) the body is seven wide with a seven pixel
-#          canopy, and the glow is three pixels. Each is mirror-symmetric about the diagonal. Every pixel
+#          canopy, the glow is three pixels, and the nose ends in one. Each is mirror-symmetric about the diagonal. Every pixel
 #          of the craft touches another along an edge (Test-Joins below), and Test-Gap below prints the empty space
 #          between the craft and the ring. Test-Cut prints every pixel the health badge's disc would cover: none, or a
 #          drawing is wrong (the app's test holds the same line).

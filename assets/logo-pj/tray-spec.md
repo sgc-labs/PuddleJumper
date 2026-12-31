@@ -21,7 +21,7 @@ The mark without its tile or stars: the slanted ring in the bottom left, and the
 ## Sizes
 
 - 16, 20, 24 and 32 px have a map each. Any other size takes the largest map that divides it evenly, or else the nearest. At a whole multiple each map pixel becomes a square; between (28 at 175%, 36 at 225%) each pixel takes the share of each map pixel it covers, so the ring stays round (sgc-labs/sgc-shared#16).
-- The craft is mirror-symmetric about the diagonal, and its nose ends in an edge two pixels across, never in one pixel.
+- The craft is mirror-symmetric about the diagonal, and its nose ends in an edge two pixels across; at 32 it ends in one pixel.
 - Two clear pixels lie between ring and craft at 16, three at 20, four at 24 and six at 32. In one colour it is three, five, seven and nine, because no colour tells the two apart.
 
 ## The badge
