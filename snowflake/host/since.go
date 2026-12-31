@@ -35,11 +35,11 @@ func SincePath(statePath string) string { return filepath.Join(filepath.Dir(stat
 // readSince returns the time in the since-file, or 0 when it gives none for the totals t. drop says
 // that the file is of other totals and must go; one that cannot be read or is malformed stays.
 func readSince(path string, t Totals, now time.Time) (since int64, drop bool) {
-	f, err := os.Open(path)
+	f, err := os.Open(path) //nolint:gosec // the program's own path, never from outside
 	if err != nil {
 		return 0, false
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck // only read: a failed close loses nothing
 	data, err := io.ReadAll(io.LimitReader(f, maxSinceSize+1))
 	if err != nil || len(data) > maxSinceSize {
 		return 0, false

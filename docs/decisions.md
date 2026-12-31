@@ -154,6 +154,11 @@ Any administrator of the PC may save then, because the one account named for sha
 
 ## Building and releasing
 
+**Two lines of the sharing program are marked so that the Go checker passes them, for 0.9.4 only** (31 Dec 2026).
+- Both are in `snowflake/host/since.go`: gosec G304 at the opening of the file, and errcheck at its closing. Neither is a fault: the path is the program's own, and a file that is only read loses nothing when its closing fails.
+- A change to the code would make a new program, which needs its 26 hour run again. A mark leaves the program byte for byte the same.
+- The next change to the program mends both lines and takes the marks out.
+
 **An installer build carries no commit id in any program's version block** (21 Dec 2026, #271). Defender's machine-learning detection (`Trojan:Win32/Bearfoos.A!ml`) quarantined `PuddleJumper.Elevated.exe`, the shared Go launcher, in a release publish.
 - The code was not the cause. The .NET SDK appends the commit id to the product version, and the launcher copies the helper's version block. The same sources were clean with no id, with their own id and with eight random ids, and quarantined with one other commit's. A given id always gave the same bytes and the same verdict.
 - `Release.Publish.props` sets `IncludeSourceRevisionInInformationalVersion=false` for a release publish. `PublishLayoutTests` pins it.
