@@ -10,20 +10,21 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 
 ### Changed
 
-- Settings has switches at the end of each row
+- The switches in Settings are at the end of their rows
 - Settings, About and the numbers for today are buttons on the main window
+- Settings, About and Connections open in the middle of the window you opened them from, not where you left them
 - About opens without scrolling, and shows the licence and warranty at once
 - Settings no longer has a card about countries. The lists come with each version
 - The ring fills while sharing starts, and while setup works
 - The craft's trail fades when it stops
 - Windows line up from a little further away
 - Setup's first page is shorter. Its Options say who checks for new versions, and when
-- The message about a Tor bridge says that it shares the internet connection
+- The message about a Tor bridge says not to share on the same internet connection
 
 ### Fixed
 
 - A sharing program that did not stop could hold up **Update sharing** or a removal. Now it is ended, or you are asked to restart Windows
-- Another account on the PC could hold up a change that needs an administrator
+- One way for another account on the PC to hold up a change
 - A change could start while another program held one of Puddle Jumper's files, and stop halfway
 - **Start sharing** could go ahead when other accounts could change sharing's folder
 - A repair could leave sharing switched on in Windows after someone had switched it off
