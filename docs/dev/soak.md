@@ -96,10 +96,10 @@ Not proven:
 
 ## Handles that climb at 50 people
 
-At 50 people the checker says CLIMBING, for the handles alone. That is a filling up for each thread, not a leak for each connection: in a run of 26 hours (#10) every further handle belonged to a live thread.
+At 50 people the checker says CLIMBING, for the handles alone. That is a filling up for each thread, not a leak for each connection: in two runs of 26 hours (#10) every further handle belonged to a live thread.
 
 - Go and Windows keep up to 3 thread handles, 4 events, 2 timers and 1 wait packet for a thread. Some come only when the thread first opens a socket or first asks for this PC's addresses, so it takes hours until each has them all. A new thread brings about 10.
 - A handle to an ended thread, or a fourth thread handle for one thread, would be a leak. Handles that rise while the threads stay level are not.
-- Not proven: where the number of threads ends. It was 82 after 80 minutes and at most 85 in 26 hours.
+- Not proven: where the number of threads ends. In two runs of 26 hours it was at most 85 and 99. The second went from 79 to 98 in one step after three hours, then rose by one more.
 
 At 10 people nothing climbs. Still to do (#10): the quiet, silent and flapping profiles.
