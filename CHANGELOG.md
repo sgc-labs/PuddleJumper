@@ -38,6 +38,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - A removal could leave an empty folder
 - When the download page did not open, its address could not be copied from the message
 - The tray icon was coarse on screens at 200%
+- The title bar kept the picture's colour when a message or the page itself was under it
 - An error in the tray icon's menu could close Puddle Jumper
 - The tray icon's card could stay open after a click, or not come again after its menu had closed
 - **Esc** in the tray icon's menu did not give the keyboard back to the icons

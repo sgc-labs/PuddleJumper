@@ -1551,6 +1551,52 @@ public sealed partial class MainWindowStatusTests
 
     private static Rect Box(FrameworkElement e, Window w) => e.TransformToAncestor((Visual)VisualTreeHelper.GetChild(w, 0)).TransformBounds(new Rect(e.RenderSize));
 
+    private static readonly string[] BarColours = ["TitleBar", "TitleBarSky", "TitleBarNotice"];
+
+    private static string BarOf(Window w)
+    {
+        Color bar = ((SolidColorBrush)WindowBar.GetBar(w)!.Background).Color;
+        return BarColours.Single(token => ((SolidColorBrush)w.FindResource("Brand." + token)).Color == bar);
+    }
+
+    /// <summary>The picture, then a notice over it, then a page with the picture gone.</summary>
+    [Fact]
+    public void TheTitleBarHasTheColourOfWhatTouchesIt() => Sta.Run(() =>
+    {
+        using IDisposable look = PjLooks.Force(BrandMode.Light);
+        PjWindow w = WithNews(() => Reading());
+        PjLooks.Dress(w, BrandMode.Light);
+        w.AStrip.Follow(null);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AAction.IsVisible));
+        Assert.True(Sta.Until(() => !w.AStrip.IsVisible));
+        Looks.Settle(w);
+        Assert.Equal("TitleBarSky", BarOf(w));
+        w.ARoom.GivesWay = true;
+        Looks.Settle(w);
+        Assert.Equal("TitleBar", BarOf(w));
+        w.Close();
+
+        PjWindow news = WithNews(() => Reading());
+        PjLooks.Dress(news, BrandMode.Light);
+        Looks.ShowOutOfSight(news);
+        Assert.True(Sta.Until(() => news.AAction.IsVisible && news.AStrip.ActualHeight > 0));
+        Looks.Settle(news);
+        Assert.Equal("TitleBarNotice", BarOf(news));
+        news.Close();
+
+        PuddleJumper.App.AboutWindow about = new(_ => null, System.IO.Path.GetTempPath());
+        PjLooks.Dress(about, BrandMode.Light);
+        Looks.ShowOutOfSight(about);
+        (about.SizeToContent, about.Height) = (SizeToContent.Manual, 300);
+        Looks.Settle(about);
+        Assert.Equal(("TitleBarSky", false), (BarOf(about), WindowBar.GetScrolled(about)));
+        about.AScroll.ScrollToBottom();
+        Looks.Settle(about);
+        Assert.Equal(("TitleBar", true), (BarOf(about), WindowBar.GetScrolled(about)));
+        about.Close();
+    });
+
     [Theory]
     [InlineData(100, BrandMode.Light)]
     [InlineData(150, BrandMode.Dark)]
