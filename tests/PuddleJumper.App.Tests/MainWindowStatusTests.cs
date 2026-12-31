@@ -1591,6 +1591,9 @@ public sealed partial class MainWindowStatusTests
         (about.SizeToContent, about.Height) = (SizeToContent.Manual, 300);
         Looks.Settle(about);
         Assert.Equal(("TitleBarSky", false), (BarOf(about), WindowBar.GetScrolled(about)));
+        about.ASafe.IsChecked = true;   // long enough for the whole band to scroll away
+        Looks.Settle(about);
+        Assert.True(about.AScroll.ScrollableHeight > about.ABanner.ActualHeight);
         about.AScroll.ScrollToBottom();
         Looks.Settle(about);
         Assert.Equal(("TitleBar", true), (BarOf(about), WindowBar.GetScrolled(about)));
