@@ -16,14 +16,14 @@ public partial class ComponentsSheet : UserControl
     internal static readonly string[] Swatched =
     [
         "Window", "Card", "Well", "Header", "Text", "TextSecondary", "HeaderText", "HeaderMuted", "AccentText", "DangerText",
-        "Accent", "AccentHover", "OnAccent", "Focus", "BorderControl", "Border", "Good", "Paused", "Warning", "Problem", "Blue", "Orange",
+        "Accent", "AccentHover", "OnAccent", "Focus", "BorderControl", "Border", "Good", "Paused", "Warning", "Problem",
     ];
 
     /// <summary>Makes the sheet.</summary>
     public ComponentsSheet()
     {
         InitializeComponent();
-        ABanner.Mark = Scenes.Mark(96);
+        ABanner.Mark = Scenes.Mark((double)FindResource("Brand.Size.Mark.About"));
         AVersion.Text = "Version " + AboutWindow.VersionOf(typeof(AboutWindow).Assembly);   // the version this build is, as About shows it
         ProxyView view = new ProxyStatus().Show(ConnectionsScenes.Full, ConnectionsScenes.Taken);
         ADays.Show(ConnectionNumbers.Of(view, countsOn: true).Days ?? [], ConnectionsScenes.Taken.Date);

@@ -100,6 +100,22 @@ public sealed partial class DesignGalleryTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void EveryColourOnTheComponentsSheetIsAToken(BrandMode mode) => Sta.Run(() =>
+    {
+        ResourceDictionary tokens = BrandTheme.Tokens(mode);
+        Assert.All(ComponentsSheet.Swatched, name => Assert.IsAssignableFrom<System.Windows.Media.Brush>(tokens["Brand." + name]));
+    });
+
+    [Fact]
+    public void TheBannerOnTheComponentsSheetShowsTheWholeMark() => Sta.Run(() =>
+    {
+        ComponentsSheet sheet = new();
+        double room = (double)sheet.FindResource("Brand.Size.Mark.About");
+        Assert.Equal(room, Assert.IsType<MarkView>(sheet.ABanner.Mark).Width);
+    });
+
     private static readonly double[] MarkSizes = [36.0, 96.0];
 
     [Fact]
