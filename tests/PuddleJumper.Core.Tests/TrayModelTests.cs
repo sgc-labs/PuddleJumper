@@ -169,6 +169,14 @@ public sealed class TrayModelTests
             yield return SnowflakeSummary.Of(new SnowflakeReading { State = state, ClientsNow = 1, BrokerOk = false });
             yield return SnowflakeSummary.Of(new SnowflakeReading { State = state, ClientsNow = 0, BrokerOk = true });
         }
+        SnowflakeReading alone = new() { State = ProxyState.Running, ClientsNow = 0, BrokerOk = false };
+        yield return SnowflakeSummary.Of(alone);
+        yield return SnowflakeSummary.Of(alone with { BrokerNameBlocked = true });
+        yield return SnowflakeSummary.Of(alone with { BrokerOk = true, UnopenedInARow = SnowflakeSummary.UnreachableAfter });
+        yield return SnowflakeSummary.SettingsWereReset;
+        yield return SnowflakeSummary.SettingsWereReset.WithoutTheButtons();
+        yield return SnowflakeSummary.TotalsWereLost;
+        yield return SnowflakeSummary.TotalsWereLost.WithoutTheButtons();
         yield return SnowflakeSummary.Of(null);
         yield return SnowflakeSummary.Looking;
         yield return SnowflakeSummary.NotAnsweringYet;
@@ -191,7 +199,7 @@ public sealed class TrayModelTests
     }
 
     [Fact]
-    public void TheTooltipIsTheAppsNameAndOneStateWhichTheMenuAndTheCardSayToo()
+    public void TheTooltipIsTheAppsNameTheStateAndUnderAWarningItsSentence()
     {
         foreach (SnowflakeSummary s in EveryState())
         {

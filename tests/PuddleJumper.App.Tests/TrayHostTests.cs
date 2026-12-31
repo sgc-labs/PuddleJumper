@@ -781,6 +781,14 @@ public sealed partial class TrayHostTests
         _ = rig.Status.Observe(on with { ClientsNow = 0, BrokerOk = false }, DateTimeOffset.Now);
         Assert.Equal("New people cannot connect just now.", rig.Icon.Reasons[^1]);
         Assert.Equal("Puddle Jumper - Server not answering. New people cannot connect just now", rig.Icon.ToolTips[^1]);
+        // one of three people leaves: the headline and the figures stay, only the sentence changes
+        foreach ((int now, int ended) in new[] { (3, 5), (2, 6) })
+        {
+            _ = rig.Status.Observe(on with { ClientsNow = now, DayConnections = ended, BrokerOk = false }, DateTimeOffset.Now);
+            Assert.Equal($"Helping {now} people now.", rig.Icon.Reasons[^1]);
+            Assert.Equal($"Puddle Jumper - No new connections. Helping {now} people now", rig.Icon.ToolTips[^1]);
+        }
+        Assert.Equal(rig.Icon.States[^2], rig.Icon.States[^1]);
     }
 
     [Fact]
