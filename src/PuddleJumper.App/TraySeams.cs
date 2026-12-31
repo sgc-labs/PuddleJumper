@@ -26,7 +26,7 @@ internal interface ITrayIcon : IDisposable
     /// <param name="words">The state in the main window's words.</param>
     /// <param name="level">Null while still checking.</param>
     /// <param name="title">The line over them.</param>
-    /// <param name="reason">What a warning is about, on the card alone.</param>
+    /// <param name="reason">The sentence under a warning, on the card alone.</param>
     void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today, string title = "Today", string reason = "");
 
     /// <summary>The icon stays the caller's: it is not disposed here.</summary>

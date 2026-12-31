@@ -20,7 +20,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - Windows line up from a little further away
 - Setup's first page is shorter. Its Options say who checks for new versions, and when
 - The message about a Tor bridge says not to share on the same internet connection
-- Point at the icon by the clock during a warning, and its card says what the warning is about
+- Point at the icon by the clock during a warning, and its card says more about it
 
 ### Fixed
 

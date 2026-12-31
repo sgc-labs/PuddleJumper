@@ -43,7 +43,7 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
     /// <summary>In the main window's words, for the menu's first line and the card.</summary>
     public string State { get; init; } = string.Empty;
 
-    /// <summary>What a warning is about, in the main window's sentence. Empty in every other state.</summary>
+    /// <summary>The main window's sentence under a warning. Empty in every other state.</summary>
     public string Reason { get; init; } = string.Empty;
 
     /// <summary>Null when there are none to show.</summary>
