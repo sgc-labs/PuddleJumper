@@ -31,10 +31,10 @@
       "puddlejumper.app": {
         "type": "Project",
         "dependencies": {
-          "H.NotifyIcon.Wpf": "[2.4.1, )",
-          "PuddleJumper.Core": "[0.9.0, )",
+          "PuddleJumper.Core": "[0.9.3, )",
           "Sgc.Core": "[0.9.0, )",
-          "Sgc.Shell": "[0.9.0, )"
+          "Sgc.Shell": "[0.9.0, )",
+          "Sgc.Tray": "[0.9.0, )"
         }
       },
       "puddlejumper.core": {
@@ -51,6 +51,14 @@
         "type": "Project",
         "dependencies": {
           "Sgc.Core": "[0.9.0, )"
+        }
+      },
+      "sgc.tray": {
+        "type": "Project",
+        "dependencies": {
+          "H.NotifyIcon.Wpf": "[2.4.1, )",
+          "Sgc.Core": "[0.9.0, )",
+          "Sgc.Shell": "[0.9.0, )"
         }
       }
     }

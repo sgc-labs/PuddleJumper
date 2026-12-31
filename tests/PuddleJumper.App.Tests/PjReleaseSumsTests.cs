@@ -133,7 +133,7 @@ public sealed class PjReleaseSumsTests
         string packaging = File.ReadAllText(Repo.File("docs/packaging-puddle-jumper.md"));
         string signing = packaging[packaging.IndexOf("## Signing", StringComparison.Ordinal)..packaging.IndexOf("## Not done", StringComparison.Ordinal)];
         string[] libraries = [.. System.Text.RegularExpressions.Regex.Matches(signing, "`([A-Za-z.]+\\.dll)`").Select(m => m.Groups[1].Value).Distinct()];
-        Assert.Equal(9, libraries.Length);   // our five, the tray icon library's three, the setup window's Sgc.Setup.dll; Sgc.Shell.dll is named for both
+        Assert.Equal(10, libraries.Length);   // our six, the tray icon library's three, the setup window's Sgc.Setup.dll; Sgc.Shell.dll is named for both
         string page = File.ReadAllText(Repo.File("docs/release-puddle-jumper.md"));
         string step = page[page.IndexOf("**Signing**, once SignPath", StringComparison.Ordinal)..page.IndexOf("**Where it is listed.**", StringComparison.Ordinal)];
         Assert.Contains("are in the packaging page, \"Signing\"", step, StringComparison.Ordinal);
@@ -155,7 +155,7 @@ public sealed class PjReleaseSumsTests
             string line = script.Split('\n').Single(l => l.StartsWith(variable + " = ", StringComparison.Ordinal));
             return [.. System.Text.RegularExpressions.Regex.Matches(line, "'([^']+)'").Select(m => m.Groups[1].Value)];
         }
-        string[] libraries = ["PuddleJumper.App.dll", "PuddleJumper.Core.dll", "PuddleJumper.Elevated.dll", "Sgc.Core.dll", "Sgc.Shell.dll"];
+        string[] libraries = ["PuddleJumper.App.dll", "PuddleJumper.Core.dll", "PuddleJumper.Elevated.dll", "Sgc.Core.dll", "Sgc.Shell.dll", "Sgc.Tray.dll"];
         string[] window = ["Sgc.Setup.dll", "Sgc.Shell.dll"];
         Assert.Equal(libraries, Named(script, "$Libraries"));
         Assert.Equal(window, Named(script, "$WindowLibraries"));

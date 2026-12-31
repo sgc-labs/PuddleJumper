@@ -127,7 +127,7 @@ The list is of the files taken out of the setup program itself:
 
 - the setup program;
 - the five programs in it: `PuddleJumper.App.exe`, `PuddleJumper.Elevated.exe`, `PuddleJumper.Elevated.Helper.exe`, `sgc-snowflake.exe` and `PuddleJumper.Setup.exe`;
-- our .dll files beside the app and the helper: `PuddleJumper.App.dll`, `PuddleJumper.Core.dll`, `PuddleJumper.Elevated.dll`, `Sgc.Core.dll` and `Sgc.Shell.dll`;
+- our .dll files beside the app and the helper: `PuddleJumper.App.dll`, `PuddleJumper.Core.dll`, `PuddleJumper.Elevated.dll`, `Sgc.Core.dll`, `Sgc.Shell.dll` and `Sgc.Tray.dll`;
 - the two beside the setup window: `setup-window/Sgc.Setup.dll` and `setup-window/Sgc.Shell.dll` (the .NET Framework 4.8 build, not the app's);
 - the licence and the notices.
 

@@ -53,7 +53,7 @@ internal static class PjUiNames
         }
 
         // the windows' XAML (comments are not attributes; a binding is not a name)
-        foreach (string folder in new[] { Repo.Src("PuddleJumper.App"), Repo.Src("Sgc.Shell") })
+        foreach (string folder in new[] { Repo.Src("PuddleJumper.App"), Repo.Src("Sgc.Shell"), Repo.Src("Sgc.Tray") })
         {
             foreach (string file in Directory.EnumerateFiles(folder, "*.xaml", SearchOption.AllDirectories))
             {

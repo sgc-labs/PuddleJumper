@@ -76,7 +76,7 @@ public sealed partial class PjVocabularyTests
             yield return copy.Line;
             yield return copy.More;
         }
-        foreach (TrayCommand command in Enum.GetValues<TrayCommand>()) { yield return ShellTrayIcon.HelpFor(command); }
+        foreach (TrayCommand command in Enum.GetValues<TrayCommand>()) { yield return PjTrayIcon.HelpFor(command); }
         foreach (ControlAction action in Enum.GetValues<ControlAction>())
         {
             foreach (TrayMenuItem item in TrayModel.Of(SnowflakeSummary.NotRunningYet, action).Menu) { yield return item.Text; }

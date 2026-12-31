@@ -269,7 +269,7 @@ public sealed class RealDesktopTests
 
     private static void ShellMenu(string outDir, string tag, Action<string> say)
     {
-        PuddleJumper.App.ShellTrayIcon tray = new();
+        PuddleJumper.App.PjTrayIcon tray = PuddleJumper.App.PjTrayIcon.Real();
         try
         {
             tray.SetMenu(
@@ -281,7 +281,7 @@ public sealed class RealDesktopTests
                 new TrayMenuItem("Close Puddle Jumper", TrayCommand.Exit),
             ],
             _ => { });
-            ContextMenu menu = tray.Menu!;
+            ContextMenu menu = tray.MenuNow();
             say(tag + " tray menu: font size " + menu.Items.OfType<MenuItem>().First().FontSize.ToString(CultureInfo.InvariantCulture) + " (designed " + menu.FindResource("Brand.Size.Body") + " at 100%, text size " + TextScale.Percent + "%)");
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Absolute;
             menu.HorizontalOffset = 700;

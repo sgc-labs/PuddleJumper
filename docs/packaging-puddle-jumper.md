@@ -188,7 +188,7 @@ The app starts an update only when a person presses **Update**. An update needs 
 Nothing is signed yet. When it is:
 
 - **The app, the launcher and the helper are not signed until #13 is decided.** A program running as the person can ask Windows to run a signed file of ours as administrator, and the prompt would show our name while that program decides what runs. See "Gaps that remain" in `lib\sgc-shared\docs\elevated-helper.md`.
-- **Our own libraries** are signed too: `PuddleJumper.App.dll`, `PuddleJumper.Core.dll`, `PuddleJumper.Elevated.dll`, `Sgc.Core.dll` and `Sgc.Shell.dll`.
+- **Our own libraries** are signed too: `PuddleJumper.App.dll`, `PuddleJumper.Core.dll`, `PuddleJumper.Elevated.dll`, `Sgc.Core.dll`, `Sgc.Shell.dll` and `Sgc.Tray.dll`.
 - **The tray icon library** is not signed by its makers, so we sign its three files: `H.NotifyIcon.dll`, `H.NotifyIcon.Wpf.dll` and `H.GeneratedIcons.System.Drawing.dll`. Everything else beside the programs is signed by Microsoft (checked on 9 Dec 2026).
 - **The setup window** (with `Sgc.Setup.dll` and `Sgc.Shell.dll`) and the MSI are signed before the setup program is built around them.
 - **The setup program** is signed last. WiX's engine is taken out (`wix burn detach`), signed and put back (`wix burn reattach`) first. This has not been tried. Whether SignPath signs a WiX setup program is still to ask (#110).

@@ -4,6 +4,7 @@
     <ProjectReference Include="$(SgcRoot)src\Sgc.Core\Sgc.Core.csproj" />
     <ProjectReference Include="..\PuddleJumper.Core\PuddleJumper.Core.csproj" />
     <ProjectReference Include="$(SgcRoot)src\Sgc.Shell\Sgc.Shell.csproj" />
+    <ProjectReference Include="$(SgcRoot)src\Sgc.Tray\Sgc.Tray.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,10 +34,6 @@
     <InternalsVisibleTo Include="PuddleJumper.App.Tests" />
     <!-- the tool that measures the About window's CPU forces its mark still or moving through the internal constructor -->
     <InternalsVisibleTo Include="PjAboutCpu" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="H.NotifyIcon.Wpf" Version="2.4.1" />
   </ItemGroup>
 
   <PropertyGroup>

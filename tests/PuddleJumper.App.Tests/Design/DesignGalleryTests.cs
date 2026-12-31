@@ -32,7 +32,7 @@ public sealed partial class DesignGalleryTests
         }
     });
 
-    /// <summary>The tray menu the app builds (<see cref="ShellTrayIcon"/>), and the card that shows while the pointer rests on the icon, for each thing a state offers: stop, start, nothing (the first start is in the window), put right.</summary>
+    /// <summary>The tray menu the app builds (<see cref="PjTrayIcon"/>), and the card that shows while the pointer rests on the icon, for each thing a state offers: stop, start, nothing (the first start is in the window), put right.</summary>
     [Theory]
     [MemberData(nameof(Modes))]
     public void TheTrayMenuDraws(BrandMode mode) => Sta.Run(() => Scenes.Sheet(mode, "tray", scale => TrayCells(mode, scale), width: 1060));
@@ -70,10 +70,10 @@ public sealed partial class DesignGalleryTests
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
-        using ShellTrayIcon icon = new();
+        using PjTrayIcon icon = PjTrayIcon.Real();
         icon.SetState(model.State, model.Level, model.Today, model.TodayTitle);
         icon.SetMenu(model.Menu, _ => { });
-        ContextMenu menu = icon.Menu!;
+        ContextMenu menu = icon.MenuNow();
         System.Windows.Media.Imaging.RenderTargetBitmap first = Shot(menu);
         Assert.Equal(model.Menu.Count, menu.Items.OfType<MenuItem>().Count());
         bool laidOut = menu.ActualWidth > 100 && menu.ActualHeight > 30.0 * model.Menu.Count;

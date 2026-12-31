@@ -2,15 +2,6 @@
   "version": 1,
   "dependencies": {
     "net11.0-windows7.0": {
-      "H.NotifyIcon.Wpf": {
-        "type": "Direct",
-        "requested": "[2.4.1, )",
-        "resolved": "2.4.1",
-        "contentHash": "aDfDSHCCOWgQoIvAApiog/MhriXibacqANQm+b5GaRCgRg92u5J2QcoW2C+wIblgxhtGx3o32/DCKWRR5C/KLw==",
-        "dependencies": {
-          "H.NotifyIcon": "2.4.1"
-        }
-      },
       "H.GeneratedIcons.System.Drawing": {
         "type": "Transitive",
         "resolved": "2.4.1",
@@ -22,6 +13,14 @@
         "contentHash": "nNPgNzo5UHcWYpVLO3AsRlH8fKE9shBA7/WLpZrFZUFbzpKGcLnz15Kmg0pQ851aboAfm3YuHjYFsYQges/pyw==",
         "dependencies": {
           "H.GeneratedIcons.System.Drawing": "2.4.1"
+        }
+      },
+      "H.NotifyIcon.Wpf": {
+        "type": "Transitive",
+        "resolved": "2.4.1",
+        "contentHash": "aDfDSHCCOWgQoIvAApiog/MhriXibacqANQm+b5GaRCgRg92u5J2QcoW2C+wIblgxhtGx3o32/DCKWRR5C/KLw==",
+        "dependencies": {
+          "H.NotifyIcon": "2.4.1"
         }
       },
       "System.Management": {
@@ -43,6 +42,14 @@
         "type": "Project",
         "dependencies": {
           "Sgc.Core": "[0.9.0, )"
+        }
+      },
+      "sgc.tray": {
+        "type": "Project",
+        "dependencies": {
+          "H.NotifyIcon.Wpf": "[2.4.1, )",
+          "Sgc.Core": "[0.9.0, )",
+          "Sgc.Shell": "[0.9.0, )"
         }
       }
     },

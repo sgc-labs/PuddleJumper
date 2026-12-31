@@ -24,7 +24,7 @@ public sealed partial class WindowLookTests
 {
     private static readonly BrandMode[] Themes = PjLooks.All;
     private static readonly bool[] HighOrNot = [true, false];
-    private static readonly string[] SourceProjects = ["PuddleJumper.App", "Sgc.Shell"];   // the second is the shared library's: in the library's folder when it is a submodule
+    private static readonly string[] SourceProjects = ["PuddleJumper.App", "Sgc.Shell", "Sgc.Tray"];   // the last two are the shared library's: in the library's folder when it is a submodule
 
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
 

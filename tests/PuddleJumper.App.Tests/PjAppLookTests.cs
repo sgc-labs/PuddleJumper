@@ -57,24 +57,16 @@ public sealed class PjAppLookTests
     {
         string said = await RunAsync(AppLookHost.Switch);
         Assert.Contains("HighContrast: the open window follows", said, StringComparison.Ordinal);   // the sets were run, high contrast among them
-        Assert.Contains("the menu kept since the start wears the set when it is first opened", said, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// A tray menu opened once and opened again after Windows changed theme wears the new set. TrayHost keeps the menu while its entries are the same
-    /// (ShellTrayIcon.SetMenu), the menu keeps the popup its first opening made, and no window holds either, so the application's swap of the token set did not reach its
-    /// card, which stayed the light set's white in dark. ShellTrayIcon now follows Windows itself and has the held menu look its colours up again; the menu stays the same one.
+    /// The menu lives in its own popup, which the application's swap of the token set does not reach.
     /// </summary>
     [Fact]
-    public async Task TrayMenuOpenedBeforeAThemeChangeWearsTheNewSet()
+    public async Task ATrayMenuThatIsOpenWearsTheNewSet()
     {
         string said = await RunAsync(AppLookHost.OpenedMenuSwitch);
-        foreach (string mode in new[] { "Dark", "Light", "HighContrast" }) { Assert.Contains(mode + ": the menu opened before the change wears the set", said, StringComparison.Ordinal); }
-        // and a menu that is open at the moment Windows changes is neither closed nor swapped, and wears the new set
-        foreach (string mode in new[] { "Dark", "HighContrast", "Light" }) { Assert.Contains(mode + ": a menu that was open when Windows changed is still open and wears the set", said, StringComparison.Ordinal); }
-        // and a report that moves nothing does not make its templates anew, so an open menu does not flicker
-        Assert.Contains("a report that moves nothing leaves the open menu alone, and a change restyles it once", said, StringComparison.Ordinal);
-        Assert.Contains("a replaced token dictionary restyles the menu once, a late one is caught at the next look, and nothing moved restyles it no times", said, StringComparison.Ordinal);
+        foreach (string mode in new[] { "Dark", "Light", "HighContrast" }) { Assert.Contains(mode + ": the open menu wears the set", said, StringComparison.Ordinal); }
     }
 
     [Fact]

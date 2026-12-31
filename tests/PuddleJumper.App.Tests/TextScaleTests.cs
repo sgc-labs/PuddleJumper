@@ -56,10 +56,11 @@ public sealed partial class TextScaleTests
     [Fact]
     public void TheTrayMenuFollowsTheSettingToo() => Sta.Run(() =>
     {
-        using PuddleJumper.App.ShellTrayIcon tray = new();
+        using PuddleJumper.App.PjTrayIcon tray = PuddleJumper.App.PjTrayIcon.Real();
         tray.SetMenu([new PuddleJumper.Core.TrayMenuItem("Open Puddle Jumper", PuddleJumper.Core.TrayCommand.Open), new PuddleJumper.Core.TrayMenuItem("Close Puddle Jumper", PuddleJumper.Core.TrayCommand.Exit)], _ => { });
-        double body = (double)tray.Menu!.FindResource("Brand.Size.Body");
-        foreach (MenuItem entry in tray.Menu!.Items.OfType<MenuItem>())
+        ContextMenu menu = tray.MenuNow();
+        double body = (double)menu.FindResource("Brand.Size.Body");
+        foreach (MenuItem entry in menu.Items.OfType<MenuItem>())
         {
             Assert.Equal(body, entry.FontSize);
             using (TextScale.Force(150)) { Assert.Equal(body * 1.5, entry.FontSize); }

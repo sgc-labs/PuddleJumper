@@ -1168,8 +1168,8 @@ public sealed partial class MainWindowStatusTests
     public void TrayHelpIsDistinctAndPutRightSaysWindowsAsks()
     {
         TrayCommand[] all = Enum.GetValues<TrayCommand>();
-        Assert.Equal(all.Length, all.Select(ShellTrayIcon.HelpFor).Distinct().Count());   // none falls through to another's (Close's) words
-        Assert.Equal("Windows asks for your permission.", ShellTrayIcon.HelpFor(TrayCommand.PutRight));
+        Assert.Equal(all.Length, all.Select(PjTrayIcon.HelpFor).Distinct().Count());   // none falls through to another's (Close's) words
+        Assert.Equal("Windows asks for your permission.", PjTrayIcon.HelpFor(TrayCommand.PutRight));
     }
 
     // ---- the sharing program is gone, or an antivirus stops it ----

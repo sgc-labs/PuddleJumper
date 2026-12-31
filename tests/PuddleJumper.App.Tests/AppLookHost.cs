@@ -7,7 +7,9 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using PuddleJumper.Core;
+using Sgc.Core;
 using Sgc.Shell.Design;
+using Sgc.Tray;
 using PjApp = PuddleJumper.App.App;
 using PjMain = PuddleJumper.App.MainWindow;
 using Sgc.Shell;
@@ -25,7 +27,7 @@ internal static class AppLookHost
     /// <summary>The argument that runs the check.</summary>
     internal const string Switch = "--app-look";
 
-    /// <summary>The argument that runs only the check of a tray menu that was opened before Windows changed theme (<see cref="CheckOpenedMenuFollows"/>).</summary>
+    /// <summary>The argument that runs only the check of a tray menu that is open while Windows changes theme (<see cref="CheckOpenedMenuFollows"/>).</summary>
     internal const string OpenedMenuSwitch = "--app-look-opened-menu";
 
     /// <summary>What the check writes last when every step passed.</summary>
@@ -78,21 +80,8 @@ internal static class AppLookHost
         Settle(w);
     }
 
-    /// <summary>The tray's entries as TrayHost gives them while sharing is off (the same each time, so <c>SetMenu</c> keeps the menu it has, as it does for TrayHost).</summary>
+    /// <summary>The tray's entries as TrayHost gives them while sharing is off.</summary>
     private static IReadOnlyList<TrayMenuItem> Entries() => TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start).Menu;
-
-    /// <summary>
-    /// What a context menu's first opening does to it, without opening it (an open menu takes the mouse): it makes the popup the menu lives in from then on and puts
-    /// the menu in it, which is the menu's first parent. WPF's own private step, called by reflection; every later opening reuses that popup.
-    /// </summary>
-    private static void FirstOpening(ContextMenu menu)
-    {
-        System.Reflection.MethodInfo hookup = typeof(ContextMenu).GetMethod("HookupParentPopup", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-            ?? throw new InvalidOperationException("ContextMenu.HookupParentPopup is not there in this WPF: the stand-in for a first opening must be found again");
-        Assert.Null(LogicalTreeHelper.GetParent(menu));
-        hookup.Invoke(menu, null);
-        Assert.IsType<System.Windows.Controls.Primitives.Popup>(LogicalTreeHelper.GetParent(menu));
-    }
 
     private static Color CardColour(ContextMenu menu) => Assert.IsType<SolidColorBrush>(Card(menu).Background).Color;
 
@@ -137,9 +126,9 @@ internal static class AppLookHost
         Looks.Settle(w);
 
         // the tray's real menu, as TrayHost sets it (it is not opened: an open menu takes the mouse, and the icon is never put in the tray)
-        using ShellTrayIcon icon = new();
+        using PjTrayIcon icon = PjTrayIcon.Real();
         icon.SetMenu(Entries(), _ => { });
-        ContextMenu menu = icon.Menu!;
+        ContextMenu menu = icon.MenuNow();
         Assert.Empty(menu.Resources.MergedDictionaries);
         Assert.Same(app.FindResource("Brand.Style.ContextMenu"), menu.Style);
         foreach (MenuItem item in menu.Items.OfType<MenuItem>()) { Assert.Same(app.FindResource("Brand.Style.MenuItem"), item.Style); }
@@ -173,133 +162,47 @@ internal static class AppLookHost
                 Assert.True(set.Contains(key), $"{mode}: {key}, which Puddle Jumper names, is not in {BrandTheme.TokenFile(mode)} (it is found in the light set under it)");
                 if (set[key] is SolidColorBrush want) { Assert.True(Assert.IsType<SolidColorBrush>(found).Color == want.Color, $"{mode}: {key} is {found}, not the set's {want.Color}"); }
             }
-            using ShellTrayIcon fresh = new();
-            fresh.SetMenu(Entries(), _ => { });
-            Assert.True(CardColour(fresh.Menu!) == cardColour, $"{mode}: the tray menu's card is {CardColour(fresh.Menu!)}, not {cardColour}");
-            icon.SetMenu(Entries(), _ => { });   // what TrayHost does with each new reading: the same entries, so the menu it has is kept
-            Assert.Same(menu, icon.Menu);
+            Color fresh = CardColour(icon.MenuNow());
+            Assert.True(fresh == cardColour, $"{mode}: the tray menu's card is {fresh}, not {cardColour}");
             Assert.Empty(w.Resources.MergedDictionaries);   // the swap is the application's: nothing was copied into the window
             Assert.Single(app.Resources.MergedDictionaries, d => d.Source is { } s && s.OriginalString.EndsWith(BrandTheme.TokenFile(mode), StringComparison.Ordinal));
             Step($"{mode}: the open window follows, every named key is found, and a tray menu made now wears the set");
         }
 
-        // The menu made at the start, in the light set, and kept through every change: no window holds it, so the swaps did not reach it, but its first opening
-        // gives it a parent and that looks its colours up again, so the first time it is seen it wears the set that is in. (One that was opened before the change
-        // does not: CheckOpenedMenuFollows.)
-        FirstOpening(menu);
-        Assert.True(CardColour(menu) == TokenColour(last, "Brand.Card"), $"{last}: the menu kept since the start is {CardColour(menu)} when first opened, not {TokenColour(last, "Brand.Card")}");
-        Step($"{last}: the menu kept since the start wears the set when it is first opened");
         forced.Dispose();
         w.Close();
     }
 
-    /// <summary>
-    /// A tray menu that was opened once, in the light set, and is opened again after Windows changed to dark: TrayHost keeps the menu it has while the entries are the
-    /// same, and every opening after the first reuses the popup the first made, so the menu has no new parent to look its colours up again. It should wear the dark set.
-    /// </summary>
+    /// <summary>Windows changes theme or contrast while the tray menu is open: it stays open and wears the new set.</summary>
     private static void CheckOpenedMenuFollows()
     {
-        PjApp app = Start(out IDisposable forced);
+        _ = Start(out IDisposable forced);
         PjMain w = new();   // the open main window, as in the installed app, so that Windows' message has a window to reach
         Looks.ShowOutOfSight(w);
         Looks.Settle(w);
-        using ShellTrayIcon icon = new();
+        using ShellTrayIcon shared = new(MainWindow.AppName, (what, error) => Step(what + ": " + error));
+        using PjTrayIcon icon = new(shared);
+        icon.SetState("Switched off", SummaryLevel.Paused, null);
         icon.SetMenu(Entries(), _ => { });
-        ContextMenu menu = icon.Menu!;
-        FirstOpening(menu);
-        Assert.True(CardColour(menu) == TokenColour(BrandMode.Light, "Brand.Card"), $"Light: the opened menu's card is {CardColour(menu)}");
-        Step("Light: the menu is opened once and wears the light set");
-        // every change after it, both ways and through high contrast: the held menu (the one TrayHost shows next) wears each set as Windows enters it
-        foreach (BrandMode mode in new[] { BrandMode.Dark, BrandMode.Light, BrandMode.HighContrast, BrandMode.Dark, BrandMode.HighContrast, BrandMode.Light })
-        {
-            Change(ref forced, mode, w);
-            icon.SetMenu(Entries(), _ => { });
-            Assert.Same(menu, icon.Menu);   // the menu TrayHost shows next is this one
-            Color want = TokenColour(mode, "Brand.Card");
-            Assert.True(CardColour(menu) == want, $"{mode}: the tray menu opened before the change has the card {CardColour(menu)}, not the set's {want}");
-            Color text = TokenColour(mode, "Brand.Text");
-            Assert.True(Assert.IsType<SolidColorBrush>(menu.Items.OfType<MenuItem>().First().Foreground).Color == text, $"{mode}: the tray menu's text did not follow the set");
-            Step($"{mode}: the menu opened before the change wears the set");
-        }
-        // The look changing while the person has the menu open: it is restyled where it stands, not closed and not swapped, and wears the new set.
-        foreach (BrandMode mode in new[] { BrandMode.Dark, BrandMode.HighContrast, BrandMode.Light })
-        {
-            menu.IsOpen = true;
-            try
-            {
-                Assert.True(menu.IsOpen, "the menu did not open: this check cannot tell a menu that closed from one that was never open");
-                Change(ref forced, mode, w);
-                icon.SetMenu(Entries(), _ => { });
-                Assert.True(menu.IsOpen, $"{mode}: the open menu was closed by the change");
-                Assert.Same(menu, icon.Menu);
-                Color want = TokenColour(mode, "Brand.Card");
-                Assert.True(CardColour(menu) == want, $"{mode}: the open menu has the card {CardColour(menu)}, not the set's {want}");
-                Assert.True(Assert.IsType<SolidColorBrush>(menu.Items.OfType<MenuItem>().First().Foreground).Color == TokenColour(mode, "Brand.Text"), $"{mode}: the open menu's text did not follow the set");
-            }
-            finally { menu.IsOpen = false; }
-            Step($"{mode}: a menu that was open when Windows changed is still open and wears the set");
-        }
-        // Windows reports many settings that move neither the set nor its colours, and again after each change: the menu's templates are made anew only when something moved, so an open menu does not flicker.
-        menu.IsOpen = true;
+        shared.Taskbar.ShowContextMenu(default);
+        ContextMenu menu = shared.Taskbar.ContextMenu;
+        Assert.True(shared.IsMenuOpen, "the menu did not open: this check cannot tell a menu that closed from one that was never open");
         try
         {
-            int restyles = icon.Restyles;
-            Border card = Card(menu);
-            Change(ref forced, BrandMode.Light, w);   // the set it is in already (the last of the loop above): a report, nothing moved
-            BrandTheme.WindowsChanged();
-            Settle(w);
-            Assert.True(icon.Restyles == restyles, $"the menu was restyled {icon.Restyles - restyles} times by reports that changed nothing");
-            Assert.Same(card, Card(menu));
-            Change(ref forced, BrandMode.Dark, w);    // a real change: restyled once, and wears the set
-            Assert.True(icon.Restyles == restyles + 1, $"a change of set restyled the menu {icon.Restyles - restyles} times, not once");
-            Assert.True(CardColour(menu) == TokenColour(BrandMode.Dark, "Brand.Card"), "the menu did not wear the new set");
-            Assert.True(menu.IsOpen, "the open menu was closed");
+            foreach (BrandMode mode in new[] { BrandMode.Dark, BrandMode.Light, BrandMode.HighContrast, BrandMode.Dark, BrandMode.HighContrast, BrandMode.Light })
+            {
+                Change(ref forced, mode, w);
+                Assert.True(shared.IsMenuOpen, $"{mode}: the open menu was closed by the change");
+                Color want = TokenColour(mode, "Brand.Card");
+                Assert.True(CardColour(menu) == want, $"{mode}: the open menu has the card {CardColour(menu)}, not the set's {want}");
+                Color text = TokenColour(mode, "Brand.Text");
+                Assert.True(Assert.IsType<SolidColorBrush>(menu.Items.OfType<MenuItem>().First().Foreground).Color == text, $"{mode}: the open menu's text did not follow the set");
+                Step($"{mode}: the open menu wears the set");
+            }
         }
         finally { menu.IsOpen = false; }
-        Step("a report that moves nothing leaves the open menu alone, and a change restyles it once");
-
-        // The application replacing its token dictionary (it reloads on its own schedule, a late colour update included) with the same set and the same colours still restyles the menu, once;
-        // and nothing having moved restyles it no times. The menu is also looked at once more after the application has settled, whether or not it is told again.
-        int count = icon.Restyles;
-        icon.RefreshLook(BrandMode.Dark);
-        icon.RefreshLook(BrandMode.Dark);
-        Assert.True(icon.Restyles == count, "reports that changed nothing restyled the menu");
-        Reload(app.Resources, BrandMode.Dark);
-        icon.RefreshLook(BrandMode.Dark);
-        Assert.True(icon.Restyles == count + 1, $"a replaced token dictionary restyled the menu {icon.Restyles - count} times, not once");
-        icon.RefreshLook(BrandMode.Dark);
-        Assert.True(icon.Restyles == count + 1, "a second report after it restyled the menu again");
-        icon.RefreshLook(BrandMode.Dark);   // a report, with nothing moved yet ...
-        Reload(app.Resources, BrandMode.Dark);   // ... then the application reloads (late), and tells the menu nothing
-        WaitFor(w.Dispatcher, ShellTrayIcon.SettleAfter + TimeSpan.FromSeconds(1.5));
-        Assert.True(icon.Restyles == count + 2, $"a reload after the last report was not caught when the menu looked once more ({icon.Restyles - count} restyles, not 2)");
-        Step("a replaced token dictionary restyles the menu once, a late one is caught at the next look, and nothing moved restyles it no times");
         forced.Dispose();
         w.Close();
-    }
-
-    /// <summary>What the application's follower does when it reloads a set: the token dictionary it holds is replaced by a new one of the same set.</summary>
-    private static void Reload(ResourceDictionary resources, BrandMode mode)
-    {
-        ResourceDictionary current = BrandTheme.TokenSetIn(resources) ?? throw new InvalidOperationException("the application holds no token set");
-        Assert.True(Replace(resources, current, BrandTheme.Tokens(mode)), "the token set was not found to replace");
-    }
-
-    private static bool Replace(ResourceDictionary inside, ResourceDictionary current, ResourceDictionary with)
-    {
-        int at = inside.MergedDictionaries.IndexOf(current);
-        if (at >= 0) { inside.MergedDictionaries[at] = with; return true; }
-        return inside.MergedDictionaries.Any(inner => Replace(inner, current, with));
-    }
-
-    /// <summary>Lets the dispatcher run (its timers too) for <paramref name="time"/>.</summary>
-    private static void WaitFor(Dispatcher dispatcher, TimeSpan time)
-    {
-        DispatcherFrame frame = new();
-        DispatcherTimer end = new(time, DispatcherPriority.Normal, (_, _) => frame.Continue = false, dispatcher);
-        end.Start();
-        Dispatcher.PushFrame(frame);
-        end.Stop();
     }
 
     /// <summary>The card the menu's template draws, with the template applied (the menu is never opened).</summary>
