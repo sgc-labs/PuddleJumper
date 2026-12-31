@@ -3,6 +3,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using H.NotifyIcon;
 using H.NotifyIcon.Core;
@@ -124,7 +125,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _keeper = new TrayIconKeeper(Add, () => InTray(_icon), e => Log("no tray icon yet: " + e.Message));
         _icon.TrayIcon.MessageWindow.TaskbarCreated += (_, _) => PutAgain();   // the library says nothing when it cannot add it again
         // Windows 10 tells of the keys on the icon with messages of its own, Windows 11 with the mouse's: one press acts once
-        _keys = new TrayKeys(() => Clicked?.Invoke(), () => _icon.TrayIcon.Id, _icon.ShowContextMenu, () => _icon.ContextMenu);
+        _keys = new TrayKeys(Click, () => _icon.TrayIcon.Id, _icon.ShowContextMenu, () => _icon.ContextMenu);
         _icon.TrayLeftMouseUp += (_, _) => _keys.Click();
         _icon.TrayKeyboardKeySelect += (_, _) => _keys.Select();
         _icon.TrayKeyboardContextMenu += (_, _) => _keys.Menu();
@@ -144,6 +145,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
         {
             if (_noticed) { PutAgain(); }
         };
+        // the package shows no card over a menu it takes for open; the pointer moves on the icon before it rests there
+        _icon.TrayMouseMove += (_, _) => LetTheCardShow();
         _card = NewCard();
         _icon.PreviewTrayToolTipOpen += (_, e) =>
         {
@@ -155,6 +158,34 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _following = BrandTheme.FollowWhile(null, RefreshLook);
         _lookedAt = LookNow(BrandTheme.Current);
         _settle = new DispatcherTimer(SettleAfter,DispatcherPriority.Normal, (_, _) => RestyleIfMoved(BrandTheme.Current), Dispatcher.CurrentDispatcher) { IsEnabled = false };
+    }
+
+    // Windows 11 leaves the card open after a click
+    private void Click()
+    {
+        _card.IsOpen = false;
+        _ = Try("a click on the icon", () => Clicked?.Invoke());
+    }
+
+    // a menu can go and leave IsOpen true; the same entries go into a new one
+    private void LetTheCardShow()
+    {
+        if (_icon.ContextMenu is not { IsOpen: true } menu || PresentationSource.FromVisual(menu) is not null) { return; }
+        IReadOnlyList<TrayMenuItem> entries = _waiting ?? _entries;
+        _ = Try("the menu", () => Apply(entries, force: true, anew: true));
+    }
+
+    // Esc gives the keyboard back to the icons (Microsoft Learn, NIM_SETFOCUS)
+    private void MenuKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) { return; }
+        ContextMenu menu = (ContextMenu)sender;
+        _ = menu.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (menu.IsOpen || !IsThere) { return; }
+            try { _icon.TrayIcon.SetFocus(); }
+            catch (InvalidOperationException error) { Log("the icons did not take the keyboard: " + error.Message); }
+        });
     }
 
     private bool _noticed;
@@ -379,9 +410,9 @@ internal sealed class ShellTrayIcon : ITrayIcon
     }
 
     /// <summary>A new menu only when the entries changed and, unless <paramref name="force"/>, not while the held menu is open.</summary>
-    private void Apply(IReadOnlyList<TrayMenuItem> items, bool force)
+    private void Apply(IReadOnlyList<TrayMenuItem> items, bool force, bool anew = false)
     {
-        if (_icon.ContextMenu is { } shown)
+        if (_icon.ContextMenu is { } shown && !anew)
         {
             if (SameEntries(shown, items))
             {
@@ -399,6 +430,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
             }
         }
         ContextMenu menu = new();
+        menu.PreviewKeyDown += MenuKey;
         BrandWindow.Prepare(menu);   // a test has no application look
         menu.SetResourceReference(FrameworkElement.StyleProperty, MenuStyle);
         AutomationProperties.SetName(menu, MainWindow.AppName);
@@ -423,6 +455,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         // only now: entries that could not be made are tried again when the menu opens next
         if (_icon.ContextMenu is { } old) { old.Closed -= OnShownClosed; }
         _waiting = null;
+        _entries = items;
         _icon.ContextMenu = menu;
     }
 
@@ -436,6 +469,9 @@ internal sealed class ShellTrayIcon : ITrayIcon
 
     /// <summary>The newest entries set while the menu was open, or null.</summary>
     private IReadOnlyList<TrayMenuItem>? _waiting;
+
+    /// <summary>Those the menu was made from.</summary>
+    private IReadOnlyList<TrayMenuItem> _entries = [];
 
     private void OnShownClosed(object? sender, RoutedEventArgs e)
     {

@@ -39,6 +39,8 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - When the download page did not open, its address could not be copied from the message
 - The tray icon was coarse on screens at 200%
 - An error in the tray icon's menu could close Puddle Jumper
+- The tray icon's card could stay open after a click, or not come again after its menu had closed
+- **Esc** in the tray icon's menu did not give the keyboard back to the icons
 
 ## [0.9.3] - 2026-12-29
 

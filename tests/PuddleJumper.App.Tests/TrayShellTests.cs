@@ -9,6 +9,8 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using H.NotifyIcon;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
 using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
@@ -318,6 +320,64 @@ public sealed class TrayShellTests
         Assert.Equal([false, false], windowsTip);
         Assert.True(icon.IsThere);
         Assert.Same(holder, icon.Taskbar.TrayToolTip);
+    });
+
+    [Fact]
+    public void AClickTakesTheCardAwayAndAnErrorInItIsLogged() => Sta.Run(() =>
+    {
+        List<string> log = [];
+        using ShellTrayIcon icon = new() { Log = log.Add };
+        (icon.Keeper.Taskbar, icon.Keeper.Answers, icon.InTray, icon.AddToTray) = (() => 7, _ => true, _ => true, _ => { });
+        icon.Show();
+        ToolTip card = Assert.IsType<ToolTip>(icon.Taskbar.TrayToolTip);
+        icon.Clicked += () => throw new InvalidOperationException("no window");
+        card.IsOpen = true;
+        icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.TrayLeftMouseUpEvent));
+        Assert.False(card.IsOpen);
+        Assert.Equal(["the tray could not make a click on the icon: no window"], log);
+    });
+
+    /// <summary>The package shows no card while a menu says that it is open.</summary>
+    [Fact]
+    public void AMenuThatIsGoneDoesNotHoldTheCardBack() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new();
+        icon.SetMenu([new TrayMenuItem("Open", TrayCommand.Open)], _ => { });
+        ContextMenu gone = icon.Menu!;
+        gone.IsOpen = true;
+        Assert.True(Sta.Until(() => PresentationSource.FromVisual(gone) is not null));
+        Moves();
+        Assert.Same(gone, icon.Menu);   // still on show
+        ((HwndSource)PresentationSource.FromVisual(gone)!).Dispose();
+        Assert.True(gone.IsOpen);
+        Moves();
+        Assert.False(icon.Menu!.IsOpen);
+        Assert.Equal(["Open"], icon.Menu.Items.OfType<MenuItem>().Select(AutomationProperties.GetName));
+
+        void Moves() => icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.TrayMouseMoveEvent));
+    });
+
+    /// <summary>Otherwise the arrow keys do nothing after it.</summary>
+    [NoTaskbarFact]
+    public void EscGivesTheKeyboardBackToTheIcons() => Sta.Run(() =>
+    {
+        using FakeTaskbar bar = new();
+        using ShellTrayIcon icon = new();
+        icon.SetMenu([new TrayMenuItem("Open", TrayCommand.Open)], _ => { });
+        icon.Show();
+        ContextMenu menu = icon.Menu!;
+        menu.IsOpen = true;
+        Assert.True(Sta.Until(() => PresentationSource.FromVisual(menu) is not null));
+        Press(Key.Down);
+        Press(Key.Escape);
+        menu.IsOpen = false;
+        Assert.True(Sta.Until(() => bar.KeyboardBacks > 0));
+        Assert.Equal(1, bar.KeyboardBacks);
+
+        void Press(Key key) => menu.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(menu)!, 0, key)
+        {
+            RoutedEvent = Keyboard.PreviewKeyDownEvent,
+        });
     });
 
     /// <summary>Windows 10 tells of Enter and Space with a message of its own, Enter twice; Windows 11 with the mouse's.</summary>
