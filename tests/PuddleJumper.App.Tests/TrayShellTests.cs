@@ -274,7 +274,7 @@ public sealed class TrayShellTests
         using PjTrayIcon icon = new(Shared());
         icon.Show();
         icon.Notify("Puddle Jumper", "Still here.");
-        Assert.Equal(["Still here."], bar.Notices);
+        Assert.Equal(("Puddle Jumper", "Still here."), (Assert.Single(bar.Titles), Assert.Single(bar.Notices)));
     });
 
     [Fact]

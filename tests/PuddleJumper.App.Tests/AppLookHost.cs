@@ -176,7 +176,7 @@ internal static class AppLookHost
     /// <summary>Windows changes theme or contrast while the tray menu is open: it stays open and wears the new set.</summary>
     private static void CheckOpenedMenuFollows()
     {
-        _ = Start(out IDisposable forced);
+        PjApp app = Start(out IDisposable forced);
         PjMain w = new();   // the open main window, as in the installed app, so that Windows' message has a window to reach
         Looks.ShowOutOfSight(w);
         Looks.Settle(w);
@@ -199,10 +199,33 @@ internal static class AppLookHost
                 Assert.True(Assert.IsType<SolidColorBrush>(menu.Items.OfType<MenuItem>().First().Foreground).Color == text, $"{mode}: the open menu's text did not follow the set");
                 Step($"{mode}: the open menu wears the set");
             }
+            Border card = Card(menu);
+            Assert.False(Sta.Until(() => !ReferenceEquals(card, Card(menu)), MenuLook.SettleAfter + TimeSpan.FromSeconds(1)),
+                "one change drew the open menu twice");
+            Reload(app.Resources, BrandMode.Light);
+            BrandTheme.WindowsChanged();
+            Settle(w);
+            Assert.NotSame(card, Card(menu));
+            Step("one change draws the open menu once, and a set put in again draws it again");
         }
         finally { menu.IsOpen = false; }
         forced.Dispose();
         w.Close();
+    }
+
+    /// <summary>What the application's follower does when it puts the same set in again.</summary>
+    private static void Reload(ResourceDictionary resources, BrandMode mode)
+    {
+        ResourceDictionary current = BrandTheme.TokenSetIn(resources) ?? throw new InvalidOperationException("the application holds no token set");
+        Assert.True(Replace(resources, current, BrandTheme.Tokens(mode)), "the token set was not found to replace");
+    }
+
+    private static bool Replace(ResourceDictionary inside, ResourceDictionary current, ResourceDictionary with)
+    {
+        int at = inside.MergedDictionaries.IndexOf(current);
+        if (at < 0) { return inside.MergedDictionaries.Any(inner => Replace(inner, current, with)); }
+        inside.MergedDictionaries[at] = with;
+        return true;
     }
 
     /// <summary>The card the menu's template draws, with the template applied (the menu is never opened).</summary>

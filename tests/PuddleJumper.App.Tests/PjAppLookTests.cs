@@ -67,6 +67,7 @@ public sealed class PjAppLookTests
     {
         string said = await RunAsync(AppLookHost.OpenedMenuSwitch);
         foreach (string mode in new[] { "Dark", "Light", "HighContrast" }) { Assert.Contains(mode + ": the open menu wears the set", said, StringComparison.Ordinal); }
+        Assert.Contains("one change draws the open menu once, and a set put in again draws it again", said, StringComparison.Ordinal);
     }
 
     [Fact]
