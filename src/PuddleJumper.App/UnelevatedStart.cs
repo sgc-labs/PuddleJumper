@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.IO;
-using System.Text;
 using Sgc.Core;
 
 namespace PuddleJumper.App;
@@ -115,7 +114,7 @@ internal static class UnelevatedStart
                 if (!string.IsNullOrEmpty(program) && Path.IsPathFullyQualified(program))
                 {
                     string folder = Path.GetDirectoryName(program) ?? string.Empty;
-                    try { started = starter.TryStart(program, CommandLine([.. args, RestartedMarker]), folder); }
+                    try { started = starter.TryStart(program, UnelevatedShell.CommandLine([.. args, RestartedMarker]), folder); }
                     catch (Exception e) when (e is not OutOfMemoryException)
                     {
                         // No shell, or it refused. Nothing may escape: this runs before anything can report an unexpected error.
@@ -128,28 +127,6 @@ internal static class UnelevatedStart
             default:
                 return StartOutcome.CarryOn;
         }
-    }
-
-    /// <summary>Each argument quoted the way Windows' command line parsing reads it back.</summary>
-    internal static string CommandLine(IEnumerable<string> args)
-    {
-        ArgumentNullException.ThrowIfNull(args);
-        return string.Join(' ', args.Select(Quote));
-    }
-
-    private static string Quote(string arg)
-    {
-        if (arg.Length > 0 && arg.IndexOfAny([' ', '\t', '\n', '\v', '"']) < 0) { return arg; }
-        StringBuilder quoted = new("\"");
-        int backslashes = 0;
-        foreach (char c in arg)
-        {
-            if (c == '\\') { backslashes++; continue; }
-            if (c == '"') { quoted.Append('\\', backslashes * 2 + 1).Append('"'); }
-            else { quoted.Append('\\', backslashes).Append(c); }
-            backslashes = 0;
-        }
-        return quoted.Append('\\', backslashes * 2).Append('"').ToString();
     }
 
     /// <summary>Null when Windows would not say.</summary>

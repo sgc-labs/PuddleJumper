@@ -18,7 +18,7 @@ internal static class AsThePerson
     internal static Process? Start(ProcessStartInfo info)
     {
         ArgumentNullException.ThrowIfNull(info);
-        string arguments = info.ArgumentList.Count > 0 ? UnelevatedStart.CommandLine(info.ArgumentList) : info.Arguments;
+        string arguments = info.ArgumentList.Count > 0 ? UnelevatedShell.CommandLine(info.ArgumentList) : info.Arguments;
         ShellStartResult result = UnelevatedShell.Open(info.FileName, arguments);
         return result.Outcome is ShellStartOutcome.Started or ShellStartOutcome.TimedOut ? null : throw new InvalidOperationException(result.Detail);
     }

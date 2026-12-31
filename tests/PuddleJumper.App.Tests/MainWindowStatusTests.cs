@@ -1332,7 +1332,7 @@ public sealed partial class MainWindowStatusTests
         Assert.Equal((PjWindow.CheckAgainLabel, PjWindow.OpenSecurityLabel), (w.AAction.Content, w.ASecond.Content));   // and the look comes next
         Poll(w);
         Assert.Equal(PjWindow.CheckAgainLabel, w.AAction.Content);   // the next look at sharing leaves it so
-        pass(PjWindow.SecondPress - TimeSpan.FromMilliseconds(1));
+        pass(UpdateNotice.SettleTime - TimeSpan.FromMilliseconds(1));
         Click(w.AAction);   // the second half of a double click on Open Windows Security, which stood here
         Assert.Equal((false, PjWindow.CheckAgainLabel, "Allow it under history or quarantine."), (w.IsActing, w.AAction.Content, w.AHero.Line));
         pass(TimeSpan.FromMilliseconds(1));

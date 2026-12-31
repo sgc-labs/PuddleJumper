@@ -196,11 +196,6 @@ public partial class MainWindow
 
     private DateTimeOffset _securityOpened = DateTimeOffset.MinValue;
 
-    /// <summary>
-    /// How long after a button took another's place a press is still the one before's (<c>DESIGN_SYSTEM.md</c> section 6).
-    /// </summary>
-    internal static readonly TimeSpan SecondPress = TimeSpan.FromMilliseconds(500);
-
     internal const string SecurityNotOpened = "Windows Security did not open. Try again.";
 
     internal const string WindowsSettingsNotOpened = "Windows Settings did not open. Try again.";

@@ -128,16 +128,6 @@ public sealed class UnelevatedStartTests
         Assert.Empty(starter.Started);
     }
 
-    [Theory]
-    [InlineData("--tray", "--tray")]
-    [InlineData("a b", "\"a b\"")]
-    [InlineData("", "\"\"")]
-    [InlineData("say \"hi\"", "\"say \\\"hi\\\"\"")]
-    [InlineData("C:\\a b\\", "\"C:\\a b\\\\\"")]
-    [InlineData("C:\\ab\\c", "C:\\ab\\c")]
-    public void ArgumentsAreQuotedTheWayWindowsReadsThemBack(string arg, string expected) =>
-        Assert.Equal(expected, UnelevatedStart.CommandLine([arg]));
-
     [Fact]
     public void OnlyAFailedRestartIsToldToUseTheStartMenu()
     {

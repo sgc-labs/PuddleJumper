@@ -31,7 +31,7 @@ public partial class MainWindow
             case ControlAction.CheckAgain:
                 TimeSpan since = Clock() - _securityOpened;
                 // the second half of a double click on Open Windows Security
-                if (since >= TimeSpan.Zero && since < SecondPress) { return; }
+                if (since >= TimeSpan.Zero && since < UpdateNotice.SettleTime) { return; }
                 await CheckAgainAsync();
                 return;
             case ControlAction.OpenSettings: await OpenSettingsAsync(); return;
