@@ -322,8 +322,8 @@ public sealed class SnowflakeStopAndEndTests
     }
 
     /// <summary>
-    /// Windows holds sc.exe up while a program does not answer: that time counts, or a removal's would run out first. Under Windows
-    /// Installer the program cannot be ended: sharing then stays switched off, by which setup asks for a restart.
+    /// Windows holds sc.exe up while a program does not answer: that time counts, or a removal's would run out first. Where the program
+    /// never ends, sharing stays switched off, by which setup asks for a restart.
     /// </summary>
     [Theory]
     [InlineData(true)]
@@ -334,7 +334,7 @@ public sealed class SnowflakeStopAndEndTests
         pc.DoesNotClose = !canBeEnded;
         TimeSpan now = TimeSpan.Zero;
         pc.NoAnswer = () => now += SnowflakeService.ReadLimit;   // as long as sc.exe may take
-        pc.OnEnding = () => now += ServiceProcessEnder.Limit;
+        pc.OnLook = () => now += ServiceProcessEnder.Limit;
         SnowflakeService service = new(pc, Wait, elapsed: () => now);
         Task removal = service.DeleteForGoodAsync(Service, Root, () => true, backIfItStays: true, CancellationToken.None);
         if (canBeEnded)
@@ -346,6 +346,7 @@ public sealed class SnowflakeStopAndEndTests
         {
             _ = await Assert.ThrowsAsync<ElevatedNotClosedException>(() => removal);
             Assert.Equal(("RUNNING", "disabled"), (pc.ServiceState, pc.StartType));
+            Assert.Equal(SnowflakeService.EndLooks, pc.Ended.Count);
         }
         Assert.Single(pc.Log, l => l == "sc stop");
         Assert.InRange(now, TimeSpan.Zero, SnowflakeOperations.UninstallRemoval.Waits);
@@ -354,6 +355,86 @@ public sealed class SnowflakeStopAndEndTests
         {
             now += span;
             return now <= SnowflakeOperations.UninstallRemoval.Waits ? Task.CompletedTask : throw new TimeoutException();
+        }
+    }
+
+    /// <summary>
+    /// Windows calls a service stopped after 30 seconds without an answer, and ends its program only half a minute later: nothing is taken
+    /// away or replaced before that.
+    /// </summary>
+    [Theory]
+    [InlineData("removal")]
+    [InlineData("update")]
+    [InlineData("setup")]
+    public async Task OneThatWindowsEndsLateIsWaitedFor(string run)
+    {
+        FakePc pc = await SharingAsync();
+        (pc.NoAnswer, pc.SaysStopped, pc.LivesOn) = (() => { }, true, 3);
+        pc.OnLook = () => Assert.Equal((OldProgram, "STOPPED"), (pc.ProgramInUse, pc.ServiceState));
+        SnowflakeRemove remove = Remove(pc);
+        ElevatedResult r = run switch
+        {
+            "removal" => await RunAsync(remove, FakePc.NoArguments),
+            "update" => await RunAsync(Update(pc)),
+            _ => await RunAsync(Install(pc, byTheInstaller: true)),
+        };
+        Assert.True(r.Done, r.Reason);
+        Assert.True(pc.LivesOn < 0);
+        if (run == "removal")
+        {
+            Assert.Equal((null, null, true), (pc.ServiceState, pc.Folder, remove.AppCanGo));
+            return;
+        }
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        Assert.Equal(("RUNNING", "delayed-auto"), (pc.ServiceState, pc.StartType));
+    }
+
+    /// <summary>Nothing is replaced or taken away, the person's choices stay, and no second copy starts beside it.</summary>
+    [Theory]
+    [InlineData("removal")]
+    [InlineData("update")]
+    [InlineData("setup")]
+    public async Task OneThatNeverEndsThoughWindowsCallsItStoppedKeepsItsFiles(string run)
+    {
+        FakePc pc = await SharingAsync();
+        (pc.NoAnswer, pc.SaysStopped, pc.DoesNotClose) = (() => { }, true, true);
+        SnowflakeRemove remove = Remove(pc);
+        ElevatedResult r = run switch
+        {
+            "removal" => await RunAsync(remove, FakePc.NoArguments),
+            "update" => await RunAsync(Update(pc)),
+            _ => await RunAsync(Install(pc, byTheInstaller: true)),
+        };
+        Assert.Equal((false, ElevatedRunner.DidNotClose), (r.Done, r.Reason));
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.Equal(run == "removal" ? "disabled" : "delayed-auto", pc.StartType);
+        Assert.False(remove.AppCanGo);
+        Assert.DoesNotContain("sc delete", pc.Log);
+        Assert.DoesNotContain("sc start", pc.Log);
+    }
+
+    /// <summary>
+    /// Each further stop puts off the moment at which Windows ends the program. One that got lost is sent again once Windows would have
+    /// given up on it.
+    /// </summary>
+    [Theory]
+    [InlineData(30, 1)]
+    [InlineData(1000, 2)]
+    public async Task AProgramThatDoesNotAnswerIsAskedAgainOnlyOnceWindowsGaveUp(int stoppedAfter, int asked)
+    {
+        FakePc pc = await SharingAsync();
+        TimeSpan now = TimeSpan.Zero;
+        pc.NoAnswer = () => now += SnowflakeService.ReadLimit;
+        await new SnowflakeService(pc, Wait, elapsed: () => now)
+            .StopAndEndAsync(Service, Root, () => true, SnowflakeService.StopSeconds, CancellationToken.None);
+        Assert.Equal(asked, pc.Log.Count(l => l == "sc stop"));
+        Assert.Equal("STOPPED", pc.ServiceState);
+
+        Task Wait(TimeSpan span, CancellationToken cancel)
+        {
+            now += span;
+            if (now.TotalSeconds >= stoppedAfter) { pc.ServiceState = "STOPPED"; }
+            return Task.CompletedTask;
         }
     }
 

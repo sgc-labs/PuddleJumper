@@ -87,6 +87,7 @@ public sealed partial class SnowflakeInstall
                 if (state is "RUNNING" or "PAUSED") { return; }
                 if (state == "STOPPED")
                 {
+                    if (_notClosed) { return; }   // its program still runs: another copy would run beside it
                     await _service.RunAsync(SnowflakeServiceCommands.Start(op.Service), "starting sharing again", ct).ConfigureAwait(false);
                 }
                 await (op.Delay ?? Task.Delay)(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);

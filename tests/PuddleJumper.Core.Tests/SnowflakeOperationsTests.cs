@@ -22,8 +22,9 @@ public sealed class SnowflakeOperationsTests
         SnowflakeRemove installers = Assert.IsType<SnowflakeRemove>(Make(SnowflakeOperations.UninstallRemoval));
         Assert.Equal("Checking your computer", installers.Plan(new Dictionary<string, System.Text.Json.JsonElement>())[0].Say);
         Assert.DoesNotContain(SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper").Values, op => op is SnowflakeRemove or SnowflakeSetup or SnowflakeUpdate);   // nothing on the pipe takes sharing away, or makes or replaces it by itself
-        Assert.Equal(TimeSpan.FromSeconds(35), SnowflakeOperations.UninstallRemoval.Waits);
-        Assert.True(SnowflakeOperations.UninstallRemoval.Whole < TimeSpan.FromMinutes(1));
+        TimeSpan stopping = TimeSpan.FromSeconds(SnowflakeService.RemovalStopSeconds) + (SnowflakeService.EndLooks * ServiceProcessEnder.Limit);
+        Assert.InRange(stopping, TimeSpan.FromSeconds(75), SnowflakeOperations.UninstallRemoval.Waits);   // Windows needs a minute
+        Assert.Equal(TimeSpan.FromMinutes(2), SnowflakeOperations.UninstallRemoval.Whole);
         // the job's one wait reaches both seams that wait (the service's stop and the folder's delete): read from the source, because the seams are the real ones
         string source = File.ReadAllText(Path.Join(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeOperations.cs"));
         Assert.Contains("delay => new SnowflakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), SnowflakeProxy.RootPath, delay: delay,", source, StringComparison.Ordinal);

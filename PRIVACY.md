@@ -57,7 +57,7 @@ It keeps no list of the people you help. It counts connections by country only w
 
 Both also leave sharing that another SGC Labs program set up. **That sharing can keep running.**
 
-If Windows cannot stop or remove Puddle Jumper's own sharing, the removal fails and Puddle Jumper stays: restart Windows, then remove it again. In rare cases the sharing program keeps running although Windows says it stopped. It then ends when Windows restarts, but its folder can stay. The folder can also stay when the sharing program was slow to stop: setup's last page then says where it is. Sharing from 0.9.0 or older that was never updated can stay, and nothing says so.
+If Windows cannot stop or remove Puddle Jumper's own sharing, the removal fails and Puddle Jumper stays: restart Windows, then remove it again. In rare cases the sharing program keeps running although Windows says it stopped. It then ends when Windows restarts, but its folder can stay: setup's last page says where it is. Sharing from 0.9.0 or older that was never updated can stay, and nothing says so.
 
 If something else could not be removed, the removal still finishes, and some of this can stay:
 

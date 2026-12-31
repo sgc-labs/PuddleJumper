@@ -34,7 +34,13 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     /// <summary>The same at a removal, which Windows Installer waits for.</summary>
     internal const int RemovalStopSeconds = 20;
 
-    private const int StopRounds = 3, StopAgainEvery = 10;
+    /// <summary>
+    /// How often it is looked whether the program has ended, each look for as long as <see cref="ServiceProcessEnder.Limit"/>. A program that
+    /// does not answer is ended by Windows about a minute after the stop, and under Windows Installer nobody else can end it.
+    /// </summary>
+    internal const int EndLooks = 6;
+
+    private const int StopRounds = 3, StopAgainEvery = 10, GivesUpWithin = 35;
 
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
     private readonly TimeSpan _readLimit = readLimit ?? ReadLimit;
@@ -172,7 +178,12 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
             {
                 throw new ElevatedRefusal(ElevatedWhy.NotThisProxy);
             }
-            if (!sc.EndLeftOver(name, root, own)) { throw new ElevatedNotClosedException(); }
+            // Windows may already call the service stopped while its program runs on
+            for (int look = 1; !sc.EndLeftOver(name, root, own); look++)
+            {
+                if (look == EndLooks) { throw new ElevatedNotClosedException(); }
+                cancel.ThrowIfCancellationRequested();
+            }
             if (await StateAsync(name, cancel).ConfigureAwait(false) is null or "STOPPED") { return; }
         }
         throw new TimeoutException($"Puddle Jumper ({name}) would not stop.");
@@ -194,8 +205,11 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
                 TimeSpan before = _elapsed();
                 _ = await sc.RunAsync(SnowflakeServiceCommands.Stop(name), cancel).ConfigureAwait(false);
                 // a program that does not answer holds sc.exe up for all the time it may take, which counts too
-                waited += (int)(_elapsed() - before).TotalSeconds;
-                askAgain = waited + StopAgainEvery;
+                int took = (int)(_elapsed() - before).TotalSeconds;
+                // Windows waits 30 seconds for the answer (ControlService), then ends the program half a minute later: asked again before
+                // that, it starts over
+                askAgain = waited + (took < StopAgainEvery ? took + StopAgainEvery : GivesUpWithin);
+                waited += took;
             }
             await _delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
         }

@@ -13,6 +13,15 @@ internal sealed partial class FakePc
     /// <summary>The program does not even answer a stop, until it is ended: done while sc.exe waits for it.</summary>
     public Action? NoAnswer { get; set; }
 
+    /// <summary>Windows calls the service stopped after a stop that got no answer, though its program runs on.</summary>
+    public bool SaysStopped { get; set; }
+
+    /// <summary>For how many looks the program runs on, before it ends by itself: nothing else can end it.</summary>
+    public int LivesOn { get; set; }
+
+    /// <summary>Done at each look for what is left.</summary>
+    public Action? OnLook { get; set; }
+
     /// <summary>What is left running cannot be ended.</summary>
     public bool DoesNotClose { get; set; }
 
@@ -43,7 +52,8 @@ internal sealed partial class FakePc
     bool IServiceManager.EndLeftOver(string name, string root, IServiceProcess? own)
     {
         Ended.Add(_held);
-        if (DoesNotClose) { return false; }
+        OnLook?.Invoke();
+        if (DoesNotClose || LivesOn-- > 0) { return false; }
         if (IgnoresStop && ServiceState?.EndsWith("_PENDING", StringComparison.Ordinal) == true) { ServiceState = "STOPPED"; }
         if (NoAnswer is not null) { (NoAnswer, ServiceState) = (null, "STOPPED"); }
         OnEnding?.Invoke();

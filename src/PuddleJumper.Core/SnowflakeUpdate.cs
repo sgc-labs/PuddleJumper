@@ -472,8 +472,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         {
             string? state = await SettledAsync(ct).ConfigureAwait(false);
             if (state is null) { return; }
-            // it never stopped, so there is nothing to put back
-            if (_notClosed && state == "STOP_PENDING") { return; }
+            // its program still runs, whatever Windows calls the service: another copy would run beside it
+            if (_notClosed && state is ("STOP_PENDING" or "STOPPED")) { return; }
             if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException($"{failure}: Windows did not finish stopping it."); }
             if (state == "STOPPED")
             {

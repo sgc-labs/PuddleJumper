@@ -129,6 +129,8 @@ public static class SnowflakeOperations
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath),
         appEnder: new InstalledAppEnder(new WindowsProcessTable()),
         startEntry: StartEntryName,
+        waits: TimeSpan.FromSeconds(100),   // a program that does not answer is ended by Windows after about a minute
+        whole: TimeSpan.FromSeconds(120),
         personal: new PersonalValues(PersonalKeyPath, StartAtSignInName, CheckForNewVersionsName, VersionSeenName, StartedSharingName, ThemeName, KeepOnTopName));
 
     /// <summary>The value in the user's Run key. The app writes it; the installer's removal deletes it.</summary>

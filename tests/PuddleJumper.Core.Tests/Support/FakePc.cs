@@ -237,6 +237,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 if (NoAnswer is { } wait)
                 {
                     wait();
+                    if (SaysStopped) { ServiceState = "STOPPED"; }
                     return Task.FromResult(new ScResult(-1, "sc.exe did not finish in time."));
                 }
                 if (_markedWhileRunning)
