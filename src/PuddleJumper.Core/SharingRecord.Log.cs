@@ -144,6 +144,6 @@ public static partial class SharingRecord
     [GeneratedRegex(@"^host: (data cap of [0-9]+ GB reached|the day's share of the data cap \(a thirtieth of [0-9]+ GB\) is used); paused until ", RegexOptions.CultureInvariant)]
     private static partial Regex CapLine();
 
-    [GeneratedRegex(@"^host: (the proxy has not stopped after [0-9a-z.]+|[0-9]+ error answers from the broker or the NAT probe have left as many connections open|[0-9]+ proxy runs in this process); exiting so the service starts (again cleanly|a clean one)\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^host: ((the proxy has not stopped|the first NAT check has not finished) after [0-9a-z.]+|[0-9]+ error answers from the broker or the NAT probe have left as many connections open|[0-9]+ proxy runs in this process); exiting so the service starts (again cleanly|a clean one)\z", RegexOptions.CultureInvariant)]
     private static partial Regex RestartLine();
 }

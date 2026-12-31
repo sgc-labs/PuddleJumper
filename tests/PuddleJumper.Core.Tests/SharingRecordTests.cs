@@ -51,6 +51,7 @@ public sealed class SharingRecordTests
         Assert.Equal(HostEvent.Stopped, SharingRecord.Read("host: stopped"));
         Assert.Equal(HostEvent.Restarting, SharingRecord.Read("host: the proxy has not stopped after 30s; exiting so the service starts again cleanly"));
         Assert.Equal(HostEvent.Restarting, SharingRecord.Read("host: 20 error answers from the broker or the NAT probe have left as many connections open; exiting so the service starts again cleanly"));
+        Assert.Equal(HostEvent.Restarting, SharingRecord.Read("host: the first NAT check has not finished after 10m0s; exiting so the service starts again cleanly"));
         Assert.Equal(HostEvent.Restarting, SharingRecord.Read("host: 500 proxy runs in this process; exiting so the service starts a clean one"));
         Assert.Equal(HostEvent.LogsOff, SharingRecord.Read("host: logs are off: nothing more is written to the log or the crash log"));
         Assert.Equal(HostEvent.LogsOn, SharingRecord.Read("host: logs are on again"));
