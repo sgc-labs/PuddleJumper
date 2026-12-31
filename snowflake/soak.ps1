@@ -1,18 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
-# Soaks the built sharing program, snowflake\sgc-snowflake.exe, for hours or days on this PC
-# only, recording its memory, handles, threads and goroutines, and says whether anything climbs.
-# docs\dev\soak.md says what it does, what it proves and what it does not.
+# Runs the built sharing program for hours or days on this PC only, and says whether its memory, handles, threads or
+# goroutines climb. docs\dev\soak.md says how it works. Run build.ps1 once first: this uses its Go and modules, offline.
 #
-# - Builds snowflake\host\soak with the Go toolchain and the module cache that snowflake\build.ps1
-#   left in .build\snowflake, offline (GOPROXY=off): run build.ps1 once first. Contacts nothing.
-# - The program must match snowflake\SHA256SUMS, so the soak runs the bytes that ship.
-# - Runs as the signed-in user, never elevated, in a Windows AppContainer with no network
-#   capability; the program, the broker, the relay, STUN and the people are all inside it and on
-#   127.0.0.1 or [::1]. Writes only the results folder, .build\soak, and the container's registration,
-#   which it removes at the end.
-#
-# Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\soak.ps1 -Out <new folder> [-People 10] [-Hours 72] [-Profile mixed]
 #   powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\soak.ps1 -Check <results folder> [-Settle 1h]
 #   powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\soak.ps1 -Forget <results folder>   (after a run that was killed)

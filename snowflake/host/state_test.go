@@ -1203,11 +1203,10 @@ func TestNewHostRecordsWhenTheTotalsWereMade(t *testing.T) {
 // A file of any size in the since-file's place costs no more memory than a good one.
 func TestSinceFileIsNotReadPastItsLimit(t *testing.T) {
 	path := filepath.Join(t.TempDir(), sinceName)
-	f, err := os.Create(path)
-	if err != nil {
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := errors.Join(f.Truncate(32<<20), f.Close()); err != nil {
+	if err := os.Truncate(path, 32<<20); err != nil {
 		t.Fatal(err)
 	}
 	var before, after runtime.MemStats

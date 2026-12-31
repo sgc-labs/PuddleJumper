@@ -1,53 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
-# Builds sgc-snowflake.exe reproducibly, twice, and fails unless both builds give the same
-# bytes and those bytes match snowflake\SHA256SUMS.
+# Builds sgc-snowflake.exe twice, from the pinned Go and modules, and fails unless both builds give the same bytes and
+# they match snowflake\SHA256SUMS. Then vets, tests and scans snowflake\host for known vulnerabilities; -NoTest
+# leaves that out.
 #
-# - Toolchain: Go 1.27.5 windows-amd64, the zip's SHA-256 pinned below. The zip comes from
-#   -GoZip, or .build\snowflake\dl, or is downloaded from go.dev when neither has it. Every
-#   run hashes the zip and unpacks it from the same open, write-locked file into a fresh
-#   .build\snowflake\go, so the compiler, its tools and the standard library sources are
-#   always the pinned zip's, whatever was left in .build before.
-# - Modules: pinned by snowflake\host\go.mod and go.sum (-mod=readonly), fetched through Go's
-#   module proxy and checked against Go's checksum database. Each build starts with empty
-#   module and build caches of its own under .build\snowflake (the repository ignores it).
-# - Builds the package in snowflake\host only; its subfolders (internal\testnet, soak) are test
-#   tools that the exe does not contain, so they cannot change its hash. They are vetted and tested.
-# - Flags: CGO_ENABLED=0, -trimpath, -buildvcs=false (otherwise the git commit is stamped into
-#   the exe and every commit changes its hash), -ldflags "-s -w -buildid=". The upstream
-#   commit is a constant in host.go, not an -X flag, so the source alone says what is built.
-# - Version information: before each build, the generator in snowflake\verinfo (its
-#   own module, pinned the same way) writes host\rsrc_windows_amd64.syso, which go build links
-#   in; the script deletes it afterwards. The version is the program's own: the Snowflake
-#   version in host\go.mod, then hostVersion from host.go. The exe must then say
-#   "Tor Snowflake, run by Puddle Jumper".
-# - Writes snowflake\sgc-snowflake.exe and snowflake\THIRD-PARTY-NOTICES.txt (the licence
-#   and notice files of Go and of every module in the exe, as `go version -m` lists them),
-#   which ship together and are not tracked: the notices quote the modules' copyright lines
-#   word for word, e-mail addresses included, which the repository's personal-data check
-#   refuses. SHA256SUMS pins both files' hashes instead. With -Update, or when one is
-#   missing, it writes snowflake\SHA256SUMS, snowflake\LICENSE-snowflake.txt (the Tor
-#   Project's licence for the proxy library) and snowflake\SOURCES.sha256 (hashes of the
-#   sources the exe is built from, one for host and one for verinfo, which a unit test
-#   compares with the sources in the repository); otherwise all three must match what is there.
-#   -Check never writes them: a missing one fails the run before anything is downloaded or
-#   built. -Check is the default when GITHUB_ACTIONS=true and -Update is not given, and it
-#   cannot be used with -Update. Unless -NoTest, runs go vet, the unit tests and Go's
-#   vulnerability scanner (govulncheck v1.11.0) on snowflake\host.
-# - Runs as the signed-in user, never elevated. The one exception is GitHub-hosted runners,
-#   detected by GITHUB_ACTIONS=true (.github\workflows\snowflake.yml), which run every job
-#   as administrator. That test only keeps a developer's caches their own; it is not a
-#   security boundary, since anyone can set the variable.
-# - Contacts only go.dev and dl.google.com (only when the zip is missing: go.dev sends the
-#   download on to dl.google.com), proxy.golang.org and sum.golang.org, and, unless -NoTest
-#   (with or without -Check), vuln.go.dev, the Go vulnerability database the scan looks
-#   up (govulncheck's default).
-# - Keep the repository's folder path short: go vet starts its tools in folders deep inside
-#   the module cache (the deepest is about 150 characters below the repository's folder),
-#   and Windows refuses a working folder whose path is too long. A 64-character repository
-#   path works; one of about 100 characters failed with "The directory name is invalid".
+#   powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1 [-GoZip <zip>] [-Update | -Check] [-NoTest]
 #
-# Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1 [-GoZip <zip>] [-Update | -Check] [-NoTest]
+# Without a switch, writes SHA256SUMS, LICENSE-snowflake.txt or SOURCES.sha256 only when it is missing. -Update writes all
+# three anew. -Check never writes them, and is the default on GitHub.
+# sgc-snowflake.exe and its THIRD-PARTY-NOTICES.txt ship together and are not tracked: the notices quote e-mail addresses,
+# which the personal-data check refuses.
+# Never elevated, except on GitHub's runners. That is to keep a developer's caches their own, not a security boundary.
+# Contacts go.dev and dl.google.com (only when the zip is missing), proxy.golang.org, sum.golang.org and vuln.go.dev.
+# Keep the repository's path short: 64 characters work, but with about 100 go vet fails with "The directory name is
+# invalid".
 
 param(
     [string]$GoZip = '',
@@ -199,6 +165,7 @@ function Invoke-Build([string]$Go, [int]$N) {
     Write-Host "Build $N (empty caches in $dir)..."
     if (Test-Path -LiteralPath $sysoPath) { Remove-Item -LiteralPath $sysoPath -Force }
     Invoke-Go $Go @('run', '.', '-host', $hostDir) $verinfoDir
+    # -buildvcs=false: Go would stamp the git commit into the exe, and every commit would change its hash
     Invoke-Go $Go @('build', '-trimpath', '-buildvcs=false', '-ldflags=-s -w -buildid=', '-o', $out, '.')
     $out
 }
