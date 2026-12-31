@@ -196,7 +196,9 @@ public sealed class TrayModelTests
         foreach (SnowflakeSummary s in EveryState())
         {
             TrayModel m = TrayModel.Of(s, ControlAction.None);
-            Assert.Equal("Puddle Jumper - " + m.State.TrimEnd('…'), m.Tooltip);
+            bool warns = s.Level == SummaryLevel.Warning;
+            Assert.Equal(warns ? s.Line : string.Empty, m.Reason);
+            Assert.Equal("Puddle Jumper - " + m.State.TrimEnd('…') + (m.Reason.Length > 0 ? ". " + m.Reason.TrimEnd('.') : ""), m.Tooltip);
             Assert.Equal(s.Headline, m.State);   // word for word as in the window, "Checking…" with its ellipsis
             Assert.DoesNotContain(". ", m.State, StringComparison.Ordinal);
         }

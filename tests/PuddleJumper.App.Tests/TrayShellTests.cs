@@ -173,6 +173,8 @@ public sealed class TrayShellTests
         Assert.Equal("Puddle Jumper, Switched on. Today, up to 14:00: Connections 8", AutomationProperties.GetName(icon.CardNow()));
         icon.SetState("Stopped", SummaryLevel.Paused, null);
         Assert.Null(icon.CardNow().Figures);
+        icon.SetState("Server not answering", SummaryLevel.Warning, null, reason: "New people cannot connect just now.");
+        Assert.Equal("Puddle Jumper, Server not answering. New people cannot connect just now", AutomationProperties.GetName(icon.CardNow()));
     });
 
     /// <summary>The card comes where Windows' own note was, made as it opens, and follows the state while it shows.</summary>

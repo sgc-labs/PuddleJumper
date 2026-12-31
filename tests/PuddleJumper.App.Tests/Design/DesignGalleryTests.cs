@@ -71,7 +71,7 @@ public sealed partial class DesignGalleryTests
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
         using PjTrayIcon icon = PjTrayIcon.Real();
-        icon.SetState(model.State, model.Level, model.Today, model.TodayTitle);
+        icon.SetState(model.State, model.Level, model.Today, model.TodayTitle, model.Reason);
         icon.SetMenu(model.Menu, _ => { });
         ContextMenu menu = icon.MenuNow();
         System.Windows.Media.Imaging.RenderTargetBitmap first = Shot(menu);

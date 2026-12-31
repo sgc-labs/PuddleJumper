@@ -179,8 +179,8 @@ A question, one line saying what happens, Learn more where there is more, and tw
 
 The menu begins with the state, as text. Then come **Open Puddle Jumper**, the one action the status offers, **Connections** once there is something to count, **Settings**, **About Puddle Jumper** and **Close Puddle Jumper**. While sharing is on, the close says that sharing stays on.
 
-- On Windows 10 the icon's words are "Puddle Jumper - " and the headline; on Windows 11 they are the app's name alone. While nothing is known they say "Checking", and the icon has no badge, since a ring would say paused.
-- While the pointer rests on the icon a card shows the state and today's connections and data, with the hour they go up to on another account. It takes no keyboard and holds nothing to press. The window says the same, so the keyboard does not open it.
+- On Windows 10 the icon's words are "Puddle Jumper - " and the headline, and after a warning the window's line about it; on Windows 11 they are the app's name alone. While nothing is known they say "Checking", and the icon has no badge, since a ring would say paused.
+- While the pointer rests on the icon a card shows the state, under a warning the window's line about it, and today's connections and data, with the hour they go up to on another account. It takes no keyboard and holds nothing to press. The window says the same, so the keyboard does not open it.
 - **Start sharing** wears Windows' shield where Windows asks for permission. A start that has something to put right shows the window first: Windows' question belongs over it.
 - Enter and Space on the icon open the window, on Windows 10 too.
 - While nothing answers, the tray asks Windows about the service every 30 seconds at most. Once Windows says it is stopped it asks no more, except where this account may not see the numbers.

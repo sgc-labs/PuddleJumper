@@ -43,6 +43,9 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
     /// <summary>In the main window's words, for the menu's first line and the card.</summary>
     public string State { get; init; } = string.Empty;
 
+    /// <summary>What a warning is about, in the main window's sentence. Empty in every other state.</summary>
+    public string Reason { get; init; } = string.Empty;
+
     /// <summary>Null when there are none to show.</summary>
     public IReadOnlyList<TrayNumber>? Today { get; init; }
 
@@ -96,7 +99,10 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
         // The icon's name ends without dots, so that a screen reader reads every state the same way; the menu and the card show "Checking…"
         // as the window does.
         string state = summary.Headline.TrimEnd('.', ' ');
-        return new TrayModel(Fit("Puddle Jumper - " + state.TrimEnd('…')), summary.IsLooking ? null : summary.Level, menu) { State = state };
+        string reason = summary.Level == SummaryLevel.Warning ? summary.Line : string.Empty;
+        string name = "Puddle Jumper - " + state.TrimEnd('…');
+        if (reason.Length > 0) { name += ". " + reason.TrimEnd('.'); }
+        return new TrayModel(Fit(name), summary.IsLooking ? null : summary.Level, menu) { State = state, Reason = reason };
     }
 
     private static string Fit(string text) =>

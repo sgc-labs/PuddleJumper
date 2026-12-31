@@ -18,7 +18,7 @@ internal sealed class PjTrayIcon : ITrayIcon
     private IReadOnlyList<TrayMenuItem> _entries = [];
     private Action<TrayCommand> _choose = _ => { };
     private TrayState? _row;
-    private string _words = string.Empty, _title = string.Empty;
+    private string _words = string.Empty, _title = string.Empty, _reason = string.Empty;
     private SummaryLevel? _level;
     private IReadOnlyList<TrayNumber>? _today;
 
@@ -74,9 +74,9 @@ internal sealed class PjTrayIcon : ITrayIcon
     public void Notify(string title, string text) => _ = _icon.Notify(text, title);
 
     /// <inheritdoc />
-    public void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today, string title = "Today")
+    public void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today, string title = "Today", string reason = "")
     {
-        (_words, _level, _today, _title) = (words, level, today, title);
+        (_words, _level, _today, _title, _reason) = (words, level, today, title, reason);
         if (_row is not null) { Say(_row); }   // also in a menu that is open: only words change
         _icon.RefreshCard();
     }
@@ -117,6 +117,7 @@ internal sealed class PjTrayIcon : ITrayIcon
     {
         AppName = MainWindow.AppName,
         State = _words,
+        Reason = _reason,
         Checking = _level is null,
         Level = _level ?? SummaryLevel.Paused,
         FiguresTitle = _title,

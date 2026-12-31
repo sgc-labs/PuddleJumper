@@ -54,7 +54,13 @@ public sealed partial class TrayHostTests
 
         public readonly List<(string Words, SummaryLevel? Level, string Today)> States = [];
 
-        public void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today, string title) => States.Add((words, level, string.Join(", ", today?.Select(n => n.Label + " " + n.Value) ?? [])));
+        public readonly List<string> Reasons = [];
+
+        public void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today, string title, string reason)
+        {
+            States.Add((words, level, string.Join(", ", today?.Select(n => n.Label + " " + n.Value) ?? [])));
+            Reasons.Add(reason);
+        }
 
         public void SetIcon(System.Drawing.Icon icon) => Icons.Add(icon);
 
@@ -369,7 +375,7 @@ public sealed partial class TrayHostTests
         using Rig built = rig.Build();
         rig.Clock = rig.Clock.AddMinutes(1);
         await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline + ". It may still be on", rig.Icon.ToolTips[^1]);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.Contains("Stop sharing", rig.Icon.MenuText);                              // it may still be sharing: Stop is how to be sure it is not
         Assert.Equal("Close Puddle Jumper", rig.Icon.MenuText[^1]);                      // but that is not known, so Close does not say it stays on
@@ -388,7 +394,7 @@ public sealed partial class TrayHostTests
         using Rig built = rig.Build();
         rig.Clock = rig.Clock.AddMinutes(4);
         await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline + ". It may still be on", rig.Icon.ToolTips[^1]);
         await rig.Host.RunAsync(TrayCommand.Stop);
         Assert.Equal([ControlAction.Stop], ran);
         Assert.Equal("Puddle Jumper - Stopped", rig.Icon.ToolTips[^1]);
@@ -407,7 +413,7 @@ public sealed partial class TrayHostTests
         rig.Probe = _ => Task.FromResult(ControlResult.Done);                            // started since, from somewhere else
         rig.Clock = rig.Clock.Add(ProxyStatus.SignInGrace);
         await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline + ". It may still be on", rig.Icon.ToolTips[^1]);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
     }
 
@@ -500,7 +506,7 @@ public sealed partial class TrayHostTests
         using Rig built = rig.Build();                                                   // the tray learned "there and stopped"
         rig.Status.NoteStopped(false);                                                   // the window, later: up, and silent
         _ = rig.Status.Observe(null, rig.Clock, forWindow: true);
-        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline + ". It may still be on", rig.Icon.ToolTips[^1]);
         rig.Clock = rig.Clock.AddMinutes(1);                                             // the window is closed and sharing has stopped
         await rig.Host.AskAsync();
         Assert.Equal(2, rig.Probes);
@@ -522,7 +528,7 @@ public sealed partial class TrayHostTests
         await rig.Host.AskAsync();
         rig.Clock = rig.Clock.Add(ProxyStatus.StartPatience);
         await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline + ". It may still be on", rig.Icon.ToolTips[^1]);
         Assert.DoesNotContain(rig.Icon.ToolTips, t => t.Contains(SnowflakeSummary.NotStaying.Headline, StringComparison.Ordinal));
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
     }
@@ -536,7 +542,7 @@ public sealed partial class TrayHostTests
         rig.Clock = rig.Clock.Add(ProxyStatus.SignInGrace + TimeSpan.FromSeconds(1));
         await rig.Host.AskAsync();
         Assert.Equal(2, rig.Probes);
-        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline + ". It may still be on", rig.Icon.ToolTips[^1]);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
     }
 
@@ -771,6 +777,10 @@ public sealed partial class TrayHostTests
         Assert.Equal([("Helping 2 people now", SummaryLevel.Good, "Connections 7, Data used 350 KB")], rig.Icon.States);
         _ = rig.Status.Observe(on with { DayKB = 700 }, DateTimeOffset.Now);
         Assert.Equal("Connections 7, Data used 700 KB", rig.Icon.States[^1].Today);
+        Assert.Equal(string.Empty, rig.Icon.Reasons[^1]);
+        _ = rig.Status.Observe(on with { ClientsNow = 0, BrokerOk = false }, DateTimeOffset.Now);
+        Assert.Equal("New people cannot connect just now.", rig.Icon.Reasons[^1]);
+        Assert.Equal("Puddle Jumper - Server not answering. New people cannot connect just now", rig.Icon.ToolTips[^1]);
     }
 
     [Fact]
