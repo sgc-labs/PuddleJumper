@@ -116,8 +116,9 @@
                                 <TextBox x:Name="ADay" Style="{DynamicResource Brand.Style.NumberBox.InRow}"
                                          AutomationProperties.Name="Count months from day"
                                          AutomationProperties.LabeledBy="{Binding ElementName=ADayLabel}" />
-                                <!-- the room of the unit and the switch, so the box stands on the column of the others -->
-                                <Border shell:TextScale.Width="86" Margin="24,0,0,0" />
+                                <!-- the room of the unit and of the switch, each rounded to whole pixels as theirs is -->
+                                <Border shell:TextScale.Width="42" />
+                                <Border shell:TextScale.Width="44" Margin="12,0,0,0" />
                             </shell:EdgeRow>
                             <d:FieldProblem x:Name="ADayError" Margin="32,0,16,8" Visibility="Collapsed">
                                 <TextBlock x:Name="ADayErrorText" Style="{DynamicResource Brand.Style.Text.FieldError}"
