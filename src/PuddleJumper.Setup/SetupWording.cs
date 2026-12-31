@@ -103,9 +103,9 @@ internal static class SetupWording
         Working = new Dictionary<SetupJob, SetupPage>
         {
             [SetupJob.Install] = Page("Installing Puddle Jumper", "Copying files and getting sharing ready"),
-            [SetupJob.Update] = Page("Updating Puddle Jumper", "Replacing files and updating sharing"),
+            [SetupJob.Update] = Page("Updating Puddle Jumper", "Updating sharing. This can take a few minutes"),
             [SetupJob.Repair] = Page("Repairing Puddle Jumper", "Putting back Puddle Jumper's files"),
-            [SetupJob.Remove] = Page("Removing Puddle Jumper", "Removing sharing, then Puddle Jumper"),
+            [SetupJob.Remove] = Page("Removing Puddle Jumper", "Removing sharing. This can take a few minutes"),
         },
         Done = new Dictionary<SetupJob, SetupPage>
         {

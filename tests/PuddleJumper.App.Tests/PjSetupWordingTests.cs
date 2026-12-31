@@ -41,9 +41,9 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Ready, SetupJob.Repair, SetupRefusal.None, 19 },
         { SetupStep.Ready, SetupJob.Remove, SetupRefusal.None, 25 },
         { SetupStep.Working, SetupJob.Install, SetupRefusal.None, 12 },   // the line says sharing is got ready too (+2, #278)
-        { SetupStep.Working, SetupJob.Update, SetupRefusal.None, 11 },
+        { SetupStep.Working, SetupJob.Update, SetupRefusal.None, 14 },   // the line says how long it can take
         { SetupStep.Working, SetupJob.Repair, SetupRefusal.None, 11 },
-        { SetupStep.Working, SetupJob.Remove, SetupRefusal.None, 12 },
+        { SetupStep.Working, SetupJob.Remove, SetupRefusal.None, 14 },
         { SetupStep.Done, SetupJob.Install, SetupRefusal.None, 20 },
         { SetupStep.Done, SetupJob.Update, SetupRefusal.None, 22 },
         { SetupStep.Done, SetupJob.Repair, SetupRefusal.None, 20 },
@@ -180,7 +180,8 @@ public sealed partial class PjSetupWordingTests
     public void TheWorkingLinesCoverSharingToo()
     {
         Assert.Equal("Copying files and getting sharing ready", W.Working[SetupJob.Install].Line);
-        Assert.Equal("Replacing files and updating sharing", W.Working[SetupJob.Update].Line);
+        Assert.Equal("Updating sharing. This can take a few minutes", W.Working[SetupJob.Update].Line);
+        Assert.Equal("Removing sharing. This can take a few minutes", W.Working[SetupJob.Remove].Line);
         Assert.Equal("Putting back Puddle Jumper's files", W.Working[SetupJob.Repair].Line);   // a repair leaves sharing alone (installer\Package.wxs)
     }
 
