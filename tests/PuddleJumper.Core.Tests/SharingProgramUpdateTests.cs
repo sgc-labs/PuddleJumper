@@ -112,8 +112,8 @@ public sealed class SharingProgramUpdateTests
         info.SetAccessControl(closed);
         try
         {
-            Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(proxy, Pin));
-            Assert.Equal(SharingProgramPresence.Unknown, SharingProgramUpdate.Presence(proxy));
+            Assert.Equal(SharingProgramState.Unknown, WithoutPrivileges.Run(() => SharingProgramUpdate.Check(proxy, Pin)));
+            Assert.Equal(SharingProgramPresence.Unknown, WithoutPrivileges.Run(() => SharingProgramUpdate.Presence(proxy)));
         }
         finally { _ = closed.RemoveAccessRule(deny); info.SetAccessControl(closed); }
         Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(proxy, Pin));
