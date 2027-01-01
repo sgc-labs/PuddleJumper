@@ -46,7 +46,7 @@ Segoe UI Variable where Windows has it, Segoe UI otherwise. Every style follows 
 
 ## 6. Spacing
 
-A 4 point grid. Windows have a 28 px side gutter, card rows 20 px. The smallest control is 36 px high.
+A 4 point grid. Windows have a 28 px side gutter, the rows in a card 16 px. Controls are 36 px high at least; small buttons, link buttons and buttons in a card's row are 32.
 
 ## 7. Motion
 
@@ -152,11 +152,11 @@ Working: the step in one sentence and a bar, with no buttons. Done or failed: a 
 
 A reason of 13 words or fewer is shown whole, such as "The changes were undone. Press the same button to try again." A longer one is a short line that says whether anything was changed and what to do next, with the whole reason behind Learn more. When the helper offers a fix, its button is the main one. When another program answered Windows' permission step, the line keeps that cause on show, so a security event never looks like an ordinary refusal.
 
-There is no Details button. The log file (About, Save a log file) says what the helper did in words from a closed list, so it can never hold a folder, an account or a computer's name.
+There is no Details button. The log file (**Save a log file…** in About) says what the helper did in words from a closed list, so it can never hold a folder, an account or a computer's name.
 
 ### 11.5 About
 
-The banner, one sentence, then what opens and closes, one at a time: **Is it safe for me?** and **What's new**. Under them are the links **Licence**, **Source code** and **Other software**, then getting help, with one line under it that says that nothing is sent by itself and that reports are public. What a press came to stands in that line's place and is scrolled into view. The buttons are **Check for a newer version**, **Save a log file**, **Report a problem** and **Close**. Closed, all of it fits a 1366x768 screen with no scroll bar (`AboutDesignedSizeTests`). With something open there is one, and the banner's colour goes on behind it.
+The banner, one sentence, then what opens and closes, one at a time: **Is it safe for me?** and **What's new**. Under them are the links **Licence**, **Source code** and **Other software**, then getting help, with one line under it that says that nothing is sent by itself and that reports are public. What a press came to stands in that line's place and is scrolled into view. The buttons are **Check for a newer version**, **Save a log file…** and **Close**. **Report a problem** is a link. Closed, all of it fits a 1366x768 screen with no scroll bar (`AboutDesignedSizeTests`). With something open there is one, and the banner's colour goes on behind it.
 
 - **Is it safe for me?** has the seven questions a beginner asks before sharing. The README has the same answers, word for word. It is in About because that is the one window a person can open both before the first start and after.
 - **No legal advice.** The answer about the law points to the Tor Project's copy of the EFF's FAQ and says what it covers.
@@ -200,7 +200,7 @@ A scroll area is a keyboard stop only when there is something to scroll to. A Le
 
 The family's setup window, sgc-shared's `Sgc.Setup`, with Puddle Jumper's name, mark, craft and words. `PjSetupWordingTests` counts every page.
 
-- **Install** shows what a person needs before installing: what it is for, that the people who connect see this PC's address and cannot reach its files, and that nothing is shared until Start sharing is pressed.
+- **Install** shows what a person needs before installing: what it is for, and that the people who connect see this PC's address, not its files. **Learn more** adds that nothing is shared until Start sharing is pressed.
 - **Nothing is there to accept.** The GPL need not be accepted to use the app (its section 9). Links open the licence and the privacy policy.
 - **What is said of sharing** is looked at again as a page opens: people can start and stop it while setup is open. The last page says when sharing is not ready or did not start, and what to press. After a removal it names any sharing files still on the PC, and the window stays open to be read, also when the app started the removal. Setup looks for them itself, since Windows Installer does not pass on what the app's helper says. It can see that a name is there and not whose it is, so it says an administrator can delete them only where the sharing was Puddle Jumper's as setup started.
 - **A page says that nothing was changed** only when no job began. Any other says what is still on the PC, or what may be gone.

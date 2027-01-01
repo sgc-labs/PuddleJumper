@@ -15,7 +15,8 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - Settings, About and Connections open in the middle of the window you opened them from, not where you left them
 - About opens without scrolling, and shows the licence and warranty at once
 - Settings no longer has a card about countries. The lists come with each version
-- The ring fills while sharing starts, and while setup works
+- The ring fills while sharing starts, and while setup installs, updates or repairs
+- Setup says that an update or a removal can take a few minutes
 - The craft's trail fades when it stops
 - Windows line up from a little further away
 - Setup's first page is shorter. Its Options say who checks for new versions, and when

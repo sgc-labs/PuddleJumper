@@ -32,7 +32,7 @@ Puddle Jumper lets people in countries that censor the internet connect to the T
 - **Stop sharing** stays off, even after a restart
 - Keeps sharing after you close the window, with an icon by the clock
 - Limits for people at once, data each month and speed
-- Can pause on battery or a metered connection
+- Can pause on battery or a limited-data connection
 - **Remove Puddle Jumper…** stops sharing and removes the app and the sharing it started
 - Light, dark and high contrast
 - No accounts and no analytics

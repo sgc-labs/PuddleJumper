@@ -145,7 +145,7 @@ A separate network segment is the cautious place for such a PC.
 | `...\data\snowflake.log`, `snowflake.log.1` | starts, stops, connections and errors, 1 MB each at most. Addresses are replaced with `[scrubbed]` |
 | `...\data\crash.log`, `crash.log.1` | crashes, about 1.3 MB at most together. The newest can hold addresses until the sharing program next starts |
 | `C:\Program Files\PuddleJumper\current\support\support.log` | what the helper did, 32 KB at most, with no names, paths or addresses. Every account can read it |
-| `%LOCALAPPDATA%\SGC Labs\Puddle Jumper\windows.json` | where that person left the app's windows |
+| `%LOCALAPPDATA%\SGC Labs\Puddle Jumper\windows.json` | where that person left the app's main window; what an older version noted of its other windows stays |
 | `%LOCALAPPDATA%\SGC Labs\Puddle Jumper\Updates` | a new version's setup file, until soon after the update |
 | `%TEMP%\Puddle_Jumper_*.log` | setup's own logs, with the account name and the PC's name in them, in the Temp folder of the person who ran it |
 

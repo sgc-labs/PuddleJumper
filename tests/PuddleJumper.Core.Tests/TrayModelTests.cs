@@ -174,7 +174,7 @@ public sealed class TrayModelTests
         yield return SnowflakeSummary.Of(alone with { BrokerNameBlocked = true });
         yield return SnowflakeSummary.Of(alone with { BrokerOk = true, UnopenedInARow = SnowflakeSummary.UnreachableAfter });
         yield return SnowflakeSummary.SettingsWereReset;
-        yield return SnowflakeSummary.SettingsWereReset.WithoutTheButtons();
+        yield return SnowflakeSummary.SettingsWereReset.NeedingAnAdministrator();
         yield return SnowflakeSummary.TotalsWereLost;
         yield return SnowflakeSummary.TotalsWereLost.WithoutTheButtons();
         yield return SnowflakeSummary.Of(null);
